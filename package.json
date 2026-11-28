@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "serve": "python3 -m http.server 4173 --directory site",
+    "serve": "node scripts/serve.js",
     "test": "node --test test/",
     "e2e": "playwright test",
     "check": "npm test && npm run e2e"
