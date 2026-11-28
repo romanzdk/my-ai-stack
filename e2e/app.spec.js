@@ -95,13 +95,15 @@ test("hostile link content is ignored or shown as text", async ({ page }) => {
       null,
       { n: "Evil", d: "javascript:alert(1)", c: "toString", r: 999, f: "<b>", m: "<b>bold</b>" },
       { i: "cursor", u: "__proto__" },
+      { n: "Phish", d: "evil.example" },
     ],
   });
   await page.goto(url);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("<script>");
   await expect(page.getByText("<b>bold</b>")).toBeVisible();
   await expect(page.getByRole("link", { name: "Evil" })).toHaveCount(0);
-  await expect(page.locator(".card")).toHaveCount(2);
+  await expect(page.locator(".card", { hasText: "Phish" }).locator(".domain")).toHaveText("evil.example");
+  await expect(page.locator(".card")).toHaveCount(3);
   expect(await page.evaluate(() => window.pwned)).toBeUndefined();
 });
 
@@ -114,4 +116,11 @@ test("no horizontal scroll on a phone", async ({ page }) => {
   }
   await page.getByRole("button", { name: "Edit" }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("an oversized link shows an error instead of freezing", async ({ page }) => {
+  await page.goto("/");
+  const url = await linkFor(page, { n: "x".repeat(3_000_000) });
+  await page.goto(url);
+  await expect(page.getByText("This link is broken or incomplete.")).toBeVisible();
 });

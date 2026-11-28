@@ -68,6 +68,7 @@ function card(e) {
       h("div", { className: "card-title" },
         t.domain ? h("a", { href: `https://${t.domain}`, target: "_blank", rel: "noopener" }, t.name) : t.name,
         stars(e.r)),
+      !e.i && t.domain && h("div", { className: "muted domain" }, t.domain),
       meta && h("div", { className: "muted" }, meta),
       e.m && h("p", { className: "note" }, e.m)));
 }

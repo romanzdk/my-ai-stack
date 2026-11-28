@@ -12,3 +12,18 @@ test("encode/decode round-trips unicode and long notes", async () => {
 test("decode rejects garbage", async () => {
   await assert.rejects(decode("not-valid"));
 });
+
+test("decode refuses links that inflate to more than 1 MB", async () => {
+  const bomb = await encode({ n: "x".repeat(3_000_000) });
+  assert.ok(bomb.length < 20_000, "a small link…");
+  await assert.rejects(decode(bomb), /too large/);
+});
+
+test("decode refuses overly long links before inflating", async () => {
+  await assert.rejects(decode("A".repeat(200_001)), /too large/);
+});
+
+test("encode handles the largest stack clean() allows", async () => {
+  const t = Array.from({ length: 300 }, (_, i) => ({ n: "tool " + i, m: String(Math.random()).repeat(25).slice(0, 500) }));
+  assert.deepEqual(await decode(await encode({ t })), { t });
+});
