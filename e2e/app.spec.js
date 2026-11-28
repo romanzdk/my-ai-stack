@@ -83,7 +83,7 @@ test("example stack renders and passes accessibility checks", async ({ page }) =
 
 test("broken link shows an error instead of crashing", async ({ page }) => {
   await page.goto("/#s=garbage");
-  await expect(page.getByText("This link is broken or incomplete.")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Ask the sender for the full link");
 });
 
 test("hostile link content is ignored or shown as text", async ({ page }) => {
@@ -111,7 +111,7 @@ test("no horizontal scroll on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   for (const path of ["/", "/#example"]) {
     await page.goto(path);
-    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   }
   await page.getByRole("button", { name: "Edit" }).click();
@@ -122,7 +122,7 @@ test("an oversized link shows an error instead of freezing", async ({ page }) =>
   await page.goto("/");
   const url = await linkFor(page, { n: "x".repeat(3_000_000) });
   await page.goto(url);
-  await expect(page.getByText("This link is broken or incomplete.")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("This link is too large to open.");
 });
 
 test("keyboard focus stays on the control you used", async ({ page }) => {
@@ -169,10 +169,14 @@ test("dark mode passes accessibility checks", async ({ page }) => {
 
 test("logo fallbacks keep their size under the CSP (Safari too)", async ({ page }) => {
   await page.goto("/#example");
-  const box = await page.locator(".timeline .logo").first().boundingBox();
-  expect(Math.round(box.width)).toBe(18);
-  const pick = await (await page.getByRole("button", { name: "Edit" }).click(), page.locator(".pick .logo").first().boundingBox());
-  expect(Math.round(pick.width)).toBe(20);
+  const size = async (sel) => {
+    const el = page.locator(sel).first();
+    await expect(el).toBeVisible();
+    return Math.round((await el.boundingBox()).width);
+  };
+  expect(await size(".timeline .logo.letter")).toBe(18);
+  await page.getByRole("button", { name: "Edit" }).click();
+  expect(await size(".pick .logo.letter")).toBe(20);
 });
 
 test("long unbroken names do not push the page sideways on a phone", async ({ page }) => {
@@ -221,7 +225,7 @@ test("damaged links: trailing punctuation still works, the rest says broken", as
   for (const bad of ["/#s=", "/#s=!!!", await linkFor(page, [1, 2])]) {
     await page.goto("/");
     await page.goto(bad);
-    await expect(page.getByRole("alert")).toHaveText("This link is broken or incomplete.");
+    await expect(page.getByRole("alert")).toContainText("This link is broken or incomplete.");
   }
 });
 
@@ -234,4 +238,66 @@ test("Stopped typed as text and then Preview works on the first click", async ({
   await stopped.fill("2026-10");
   await page.getByRole("button", { name: "Preview" }).click();
   await expect(page.getByRole("heading", { name: "Used before" })).toBeVisible();
+});
+
+test("search keeps the same input while typing and announces matches", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  const search = page.getByRole("searchbox", { name: "Search tools" });
+  await search.evaluate((el) => { window.searchEl = el; });
+  await search.pressSequentially("zzz");
+  expect(await search.evaluate((el) => el === window.searchEl)).toBe(true);
+  await expect(page.locator("#picker [role=status]").first()).toHaveText("No tools match – add your own below.");
+});
+
+test("custom form: bad website and duplicate name are explained, form stays open", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  await page.getByText("Missing a tool? Add your own").click();
+  await page.getByLabel("Tool name").fill("Mine");
+  await page.getByLabel("Website (optional)").fill("foo bar");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Use a domain like example.com.")).toBeVisible();
+  await expect(page.locator(".edit-row")).toHaveCount(0);
+  await page.getByLabel("Website (optional)").fill("mine.dev");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator(".edit-row")).toHaveCount(1);
+  await expect(page.getByLabel("Tool name")).toBeFocused();
+  await page.getByLabel("Tool name").fill("Mine");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Mine is already in your stack.")).toBeVisible();
+  await expect(page.locator(".edit-row")).toHaveCount(1);
+});
+
+test("stopped before since is refused with a message", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  await page.getByRole("button", { name: "Cursor", exact: true }).click();
+  await page.getByLabel("Since").fill("2026-05");
+  await page.getByLabel("Since").press("Tab");
+  await page.getByLabel("Stopped").fill("2025-01");
+  await page.getByLabel("Stopped").press("Tab");
+  await expect(page.getByText("Stopped must be after Since.")).toBeVisible();
+  await expect(page.getByLabel("Stopped")).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByRole("heading", { name: "Used before" })).toHaveCount(0);
+});
+
+test("removing a tool moves focus to the next row", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  await page.getByRole("button", { name: "Cursor", exact: true }).click();
+  await page.getByRole("button", { name: "n8n", exact: true }).click();
+  await page.getByRole("button", { name: "Remove Cursor" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Remove n8n" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: /2\. Rate and comment/ })).toBeFocused();
+});
+
+test("a foreign value in local storage is not offered as your stack", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("my-ai-stack:own", "https://evil.example/#s=abc"));
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Continue my last stack" })).toHaveCount(0);
 });
