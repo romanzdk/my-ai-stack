@@ -15,7 +15,7 @@ Click together the AI tools you use, rate them, add a note – and share one lin
 - **100+ AI tools with logos** in 11 categories (plus *Other* for your own tools): assistants, coding, agents, frameworks, evals, automation, models, image, video, voice, productivity. Anything missing can be added as your own tool.
 - **Rating, usage and a note** per tool: tried → used a bit → used for real → daily driver.
 - **History.** Each tool has a *since* and *stopped* month. The page shows what you use now, what you used before and a timeline of changes.
-- **One link, no account.** Send it to anyone. Editing makes a new link; old links keep showing the stack as it was.
+- **One link, no account.** Send it to anyone. Editing makes a new link; old links keep showing the stack as it was when they were made.
 - Works on phones, in dark mode and with a keyboard or screen reader.
 
 ## How the link works
@@ -35,7 +35,20 @@ The JSON uses short keys to keep links short (a stack of 17 tools with one-line 
         { "n": "My own tool", "d": "example.com", "c": "agents", "e": "2026-10" }] }
 ```
 
-`i` is a catalog id from [`site/tools.js`](site/tools.js); custom tools use `n`/`d`/`c` instead. A link is untrusted input, so [`site/stack.js`](site/stack.js) checks and trims every field before it is shown.
+| Key | Meaning | Allowed |
+|---|---|---|
+| `n` | your name | text, max 60 characters |
+| `b` | about you | text, max 200 |
+| `s` | last update | `YYYY-MM-DD` |
+| `t` | tools | list, max 300, no duplicates |
+| `t[].i` | catalog tool | an id from [`site/tools.js`](site/tools.js) |
+| `t[].n` / `d` / `c` | custom tool name / domain / category | max 60 / a domain / a category key, else `other` |
+| `t[].r` | rating | 0–5 |
+| `t[].u` | usage | `t` tried, `b` used a bit, `r` used for real, `d` daily driver |
+| `t[].f` / `e` | since / stopped | `YYYY-MM`; `e` is dropped if it is before `f` |
+| `t[].m` | note | text, max 500 |
+
+A link is untrusted input, so [`site/stack.js`](site/stack.js) checks every field: anything outside these rules is dropped or cut without an error. Links over 200 kB, or that unpack to more than 1 MB, are refused.
 
 ## Privacy
 
