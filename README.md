@@ -12,7 +12,7 @@ Click together the AI tools you use, rate them, add a note – and share one lin
 
 ## Features
 
-- **100+ AI tools with logos** in 11 categories: assistants, coding, agents, frameworks, evals, automation, models, image, video, voice, productivity. Anything missing can be added as your own tool.
+- **100+ AI tools with logos** in 11 categories (plus *Other* for your own tools): assistants, coding, agents, frameworks, evals, automation, models, image, video, voice, productivity. Anything missing can be added as your own tool.
 - **Rating, usage and a note** per tool: tried → used a bit → used for real → daily driver.
 - **History.** Each tool has a *since* and *stopped* month. The page shows what you use now, what you used before and a timeline of changes.
 - **One link, no account.** Send it to anyone. Editing makes a new link; old links keep showing the stack as it was.
@@ -27,7 +27,7 @@ https://romanzdk.github.io/my-ai-stack/#s=<stack>
 <stack> = base64url( deflate-raw( JSON ) )
 ```
 
-The JSON uses short keys to keep links short (17 tools with notes ≈ 1.3 kB):
+The JSON uses short keys to keep links short (a stack of 17 tools with one-line notes is about 1.3 kB):
 
 ```json
 { "n": "Alex", "b": "Backend developer", "s": "2026-11-28",
@@ -40,8 +40,8 @@ The JSON uses short keys to keep links short (17 tools with notes ≈ 1.3 kB):
 ## Privacy
 
 - **No server, no database, no cookies.** The part after `#` is never sent to any server, so nobody but the people you share the link with can see your stack.
-- **Logos** are loaded from Google's favicon service (`www.google.com/s2/favicons`) by the tool's domain. Google sees which tool domains are shown, not who you are or your notes.
-- **Visit counts** come from [GoatCounter](https://www.goatcounter.com): no cookies, no personal data, and it only gets the page path – never the `#` part with your stack.
+- **Logos** are loaded from Google's favicon service (`www.google.com/s2/favicons`) by the tool's domain. Like any image request, Google sees your IP address, your browser and which tool domains are shown – not your notes, ratings or name.
+- **Visit counts** come from [GoatCounter](https://www.goatcounter.com) without cookies. It gets the page path, the referring site, the (fixed) page title, screen size and browser, and sees your IP address like any server – never the `#` part with your stack.
 - The page remembers your last own link in your browser (`localStorage`) so you can continue later. Nothing leaves the device.
 
 ## Develop

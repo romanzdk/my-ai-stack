@@ -7,7 +7,7 @@ Thanks for helping! Small pull requests are welcome.
 1. Add one line to [`site/tools.js`](site/tools.js), in the right category:
 
    ```js
-   ["granola", "Granola", "granola.ai", "productivity"],
+   ["napkin", "Napkin AI", "napkin.ai", "productivity"],
    ```
 
    `[id, name, domain, category]`. The **id** is lowercase with dashes and must never change once released – existing links point to it. The **domain** is the official site; the logo is taken from it.

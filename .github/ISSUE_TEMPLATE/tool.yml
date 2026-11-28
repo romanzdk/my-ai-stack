@@ -7,7 +7,7 @@ body:
     id: name
     attributes:
       label: Tool name
-      placeholder: e.g. Granola
+      placeholder: e.g. Napkin AI
     validations:
       required: true
   - type: input
@@ -15,7 +15,7 @@ body:
     attributes:
       label: Website
       description: The official domain. The logo is taken from it.
-      placeholder: https://granola.ai
+      placeholder: https://napkin.ai
     validations:
       required: true
   - type: dropdown
