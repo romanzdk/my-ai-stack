@@ -1,0 +1,21 @@
+name: Bug report
+description: Something does not work.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you got instead.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Safari 26 on iPhone
+  - type: textarea
+    id: link
+    attributes:
+      label: Link (optional)
+      description: A stack link that shows the problem. Only share it if you are fine with it being public.
