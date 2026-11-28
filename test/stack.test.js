@@ -26,7 +26,7 @@ test("clamps rating and rejects bad months, usage and types", () => {
 });
 
 test("caps lengths and entry count", () => {
-  const s = clean({ n: "a".repeat(500), b: "b".repeat(500), t: Array(400).fill({ i: "cursor", m: "m".repeat(900) }) });
+  const s = clean({ n: "a".repeat(500), b: "b".repeat(500), t: Array.from({ length: 400 }, (_, i) => ({ n: "tool " + i, m: "m".repeat(900) })) });
   assert.equal(s.n.length, 60);
   assert.equal(s.b.length, 200);
   assert.equal(s.t.length, 300);
@@ -47,4 +47,42 @@ test("ignores inherited object keys as ids, categories and usage", () => {
   const [e] = clean({ t: [{ n: "X", c: "toString", u: "constructor" }] }).t;
   assert.equal(e.c, "other");
   assert.equal(e.u, undefined);
+});
+
+test("parseMonth accepts what people type where the month picker is missing", async () => {
+  const { parseMonth } = await import("../site/stack.js");
+  assert.equal(parseMonth("2025-03"), "2025-03");
+  assert.equal(parseMonth("2025-3"), "2025-03");
+  assert.equal(parseMonth("03/2025"), "2025-03");
+  assert.equal(parseMonth("3.2025"), "2025-03");
+  assert.equal(parseMonth(" 2025/11 "), "2025-11");
+  for (const bad of ["2025-13", "13/2025", "march", "", "2025", "00/2025"]) assert.equal(parseMonth(bad), null, bad);
+});
+
+test("drops duplicate catalog tools, keeping the first", () => {
+  const t = clean({ t: [{ i: "cursor", r: 5 }, { i: "cursor", r: 1 }] }).t;
+  assert.deepEqual(t, [{ i: "cursor", r: 5 }]);
+});
+
+test("drops a stopped month that is before the since month", () => {
+  const [e] = clean({ t: [{ i: "cursor", f: "2026-11", e: "2025-04" }] }).t;
+  assert.equal(e.f, "2026-11");
+  assert.equal(e.e, undefined);
+});
+
+test("cuts text by characters, never in the middle of an emoji", () => {
+  const s = clean({ n: "🚀".repeat(80), t: [{ n: "  🤖bot  " }] });
+  assert.equal([...s.n].length, 60);
+  assert.ok(!s.n.includes("�") && s.n.isWellFormed());
+  assert.equal(s.t[0].n, "🤖bot");
+});
+
+test("whitespace-only custom names are dropped", () => {
+  assert.deepEqual(clean({ t: [{ n: "   " }] }).t, []);
+});
+
+test("isStack accepts only a plain object", async () => {
+  const { isStack } = await import("../site/stack.js");
+  assert.ok(isStack({ t: [] }));
+  for (const x of [null, [], "x", 1]) assert.equal(isStack(x), false);
 });

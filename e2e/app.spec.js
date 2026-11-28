@@ -35,7 +35,7 @@ test("landing explains the idea and starts a stack", async ({ page }) => {
 test("build a stack, share the link, open it elsewhere", async ({ page, context }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Start my stack" }).click();
-  await page.getByLabel("Name").fill("Tester");
+  await page.getByLabel("Name", { exact: true }).fill("Tester");
   await page.getByRole("button", { name: "Claude Code" }).click();
   await page.getByRole("searchbox", { name: "Search tools" }).fill("n8n");
   await page.getByRole("button", { name: "n8n", exact: true }).click();
@@ -61,7 +61,7 @@ test("build a stack, share the link, open it elsewhere", async ({ page, context 
   await expect(other.getByRole("heading", { name: "Used before" })).toBeVisible();
   await expect(other.getByText("<img src=x onerror=alert(1)>").first()).toBeVisible();
   await expect(other.locator("main img[src='x']")).toHaveCount(0);
-  await expect(other.locator(".timeline li")).toHaveCount(4);
+  await expect(other.locator(".timeline li")).toHaveCount(1);
 });
 
 test("returning visitor can continue their last stack", async ({ page }) => {
@@ -123,4 +123,115 @@ test("an oversized link shows an error instead of freezing", async ({ page }) =>
   const url = await linkFor(page, { n: "x".repeat(3_000_000) });
   await page.goto(url);
   await expect(page.getByText("This link is broken or incomplete.")).toBeVisible();
+});
+
+test("keyboard focus stays on the control you used", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  const pick = page.getByRole("button", { name: "Cursor", exact: true });
+  await pick.focus();
+  await page.keyboard.press("Enter");
+  await expect(pick).toBeFocused();
+  await expect(pick).toHaveAttribute("aria-pressed", "true");
+  const star = page.getByRole("button", { name: "3 of 5" });
+  await star.focus();
+  await page.keyboard.press("Enter");
+  await expect(star).toBeFocused();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+});
+
+test("typed month like 03/2025 is kept, nonsense is flagged", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  await page.getByRole("button", { name: "Cursor" }).click();
+  const since = page.getByLabel("Since");
+  await since.evaluate((el) => { el.type = "text"; });
+  await since.fill("03/2025");
+  await since.press("Tab");
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByText("since Mar 2025")).toBeVisible();
+  await page.getByRole("button", { name: "Edit" }).click();
+  const stopped = page.getByLabel("Stopped");
+  await stopped.evaluate((el) => { el.type = "text"; });
+  await stopped.fill("soon");
+  await stopped.press("Tab");
+  await expect(stopped).toHaveAttribute("aria-invalid", "true");
+});
+
+test("dark mode passes accessibility checks", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/#example");
+  await expect(page.getByRole("heading", { name: "Alex's AI stack" })).toBeVisible();
+  await noSeriousA11yIssues(page);
+  await page.getByRole("button", { name: "Edit" }).click();
+  await noSeriousA11yIssues(page);
+});
+
+test("logo fallbacks keep their size under the CSP (Safari too)", async ({ page }) => {
+  await page.goto("/#example");
+  const box = await page.locator(".timeline .logo").first().boundingBox();
+  expect(Math.round(box.width)).toBe(18);
+  const pick = await (await page.getByRole("button", { name: "Edit" }).click(), page.locator(".pick .logo").first().boundingBox());
+  expect(Math.round(pick.width)).toBe(20);
+});
+
+test("long unbroken names do not push the page sideways on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const url = await linkFor(page, { n: "N".repeat(60), b: "B".repeat(200), t: [{ n: "T".repeat(60), m: "M".repeat(500) }] });
+  await page.goto(url);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("custom tool: website without https is accepted, blank name is not", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
+  await page.getByText("Missing a tool? Add your own").click();
+  await page.getByLabel("Tool name").fill("   ");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator(".edit-row")).toHaveCount(0);
+  await expect(page.getByLabel("Tool name")).toBeFocused();
+  await page.getByLabel("Tool name").fill("My Tool");
+  await page.getByLabel("Website (optional)").fill("example.com");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.locator(".card .domain")).toHaveText("example.com");
+});
+
+test("viewing and copying someone's link keeps your own last stack", async ({ page, context, browserName }) => {
+  if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  await page.getByRole("button", { name: "Cursor", exact: true }).click();
+  await expect(page).toHaveURL(/#s=/);
+  const own = new URL(page.url()).hash;
+  await page.goto("/#example");
+  await page.getByRole("button", { name: "Copy share link" }).click();
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Continue my last stack" })).toHaveAttribute("href", new RegExp(own.slice(1)));
+});
+
+test("damaged links: trailing punctuation still works, the rest says broken", async ({ page }) => {
+  await page.goto("/");
+  const good = await linkFor(page, { n: "Ok", t: [{ i: "cursor" }] });
+  await page.goto(good + ").");
+  await expect(page.getByRole("heading", { name: "Ok's AI stack" })).toBeVisible();
+  for (const bad of ["/#s=", "/#s=!!!", await linkFor(page, [1, 2])]) {
+    await page.goto("/");
+    await page.goto(bad);
+    await expect(page.getByRole("alert")).toHaveText("This link is broken or incomplete.");
+  }
+});
+
+test("Stopped typed as text and then Preview works on the first click", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  await page.getByRole("button", { name: "Cursor", exact: true }).click();
+  const stopped = page.getByLabel("Stopped");
+  await stopped.evaluate((el) => { el.type = "text"; });
+  await stopped.fill("2026-10");
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByRole("heading", { name: "Used before" })).toBeVisible();
 });

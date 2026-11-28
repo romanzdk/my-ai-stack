@@ -1,6 +1,6 @@
 import { encode, decode } from "./codec.js";
 import { TOOLS, CATEGORIES } from "./tools.js";
-import { USAGE, clean, info, isDomain, isMonth } from "./stack.js";
+import { USAGE, clean, info, isDomain, isStack, parseMonth } from "./stack.js";
 
 const OWN_KEY = "my-ai-stack:own";
 const app = document.getElementById("app");
@@ -24,10 +24,10 @@ function h(tag, attrs = {}, ...kids) {
 const key = (e) => info(e).id;
 
 function logo(t, size = 32) {
-  const letter = h("span", { className: "logo letter", style: `--s:${size}px`, "aria-hidden": "true" }, t.name[0]?.toUpperCase());
+  const letter = h("span", { className: `logo letter s${size}`, "aria-hidden": "true" }, [...t.name][0]?.toUpperCase());
   if (!t.domain) return letter;
   const img = h("img", {
-    className: "logo",
+    className: `logo s${size}`,
     src: `https://www.google.com/s2/favicons?domain=${t.domain}&sz=64`,
     alt: "",
     width: size,
@@ -41,19 +41,20 @@ function logo(t, size = 32) {
 const monthLabel = (m) =>
   m ? new Date(m + "-01T00:00").toLocaleDateString("en", { month: "short", year: "numeric" }) : "";
 
-const stars = (r) => (r ? h("span", { className: "stars", title: `${r}/5` }, "★".repeat(r) + "☆".repeat(5 - r)) : null);
+const stars = (r) => (r ? h("span", { className: "stars", title: `${r}/5`, role: "img", "aria-label": `Rated ${r} of 5` }, "★".repeat(r) + "☆".repeat(5 - r)) : null);
 
 let saveTimer;
-async function persist() {
+// Only your own edits become "Continue my last stack", not links you merely view.
+async function persist(own) {
   clearTimeout(saveTimer);
   const url = location.pathname + "#s=" + (await encode(stack));
   history.replaceState(null, "", url);
-  try { localStorage.setItem(OWN_KEY, url); } catch {}
+  if (own) try { localStorage.setItem(OWN_KEY, url); } catch {}
 }
 function save() {
   stack.s = new Date().toISOString().slice(0, 10);
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(persist, 250);
+  saveTimer = setTimeout(() => persist(true), 250);
 }
 
 // ---------- view ----------
@@ -101,7 +102,7 @@ function viewStack() {
     h("header", { className: "profile" },
       h("h1", {}, stack.n ? `${stack.n}'s AI stack` : "An AI stack"),
       stack.b && h("p", { className: "bio" }, stack.b),
-      h("p", { className: "muted" }, `${current.length} tools in use` + (stack.s ? ` · updated ${stack.s}` : ""))),
+      h("p", { className: "muted" }, `${current.length} ${current.length === 1 ? "tool" : "tools"} in use` + (stack.s ? ` · updated ${stack.s}` : ""))),
     !stack.t.length && h("p", { className: "empty" }, "No tools yet."),
     current.length ? h("section", {}, h("h2", {}, "Using now"), grouped(current)) : null,
     past.length ? h("section", {}, h("h2", {}, "Used before"), grouped(past)) : null,
@@ -119,48 +120,58 @@ function picker() {
     h("button", {
       className: "pick" + (chosen.has(t.id) ? " on" : ""),
       "aria-pressed": String(chosen.has(t.id)),
+      "data-focus": "pick:" + t.id,
       onclick: () => {
         if (chosen.has(t.id)) stack.t = stack.t.filter((e) => e.i !== t.id);
-        else stack.t.push({ i: t.id, r: 0, f: new Date().toISOString().slice(0, 7) });
+        else stack.t.push({ i: t.id, r: 0 });
         save(); render();
       },
     }, logo(t, 20), t.name)));
   const search = h("input", {
-    type: "search", placeholder: "Search tools…", value: filter.q, "aria-label": "Search tools",
-    oninput: (ev) => { filter.q = ev.target.value; render(); document.querySelector("#picker input").focus(); },
+    type: "search", placeholder: "Search tools…", value: filter.q, "aria-label": "Search tools", "data-focus": "search",
+    oninput: (ev) => { filter.q = ev.target.value; render(); },
   });
   return h("section", { id: "picker" },
     h("h2", {}, "1. Pick your tools"),
     search,
     h("div", { className: "chips" },
       [["", "All"], ...Object.entries(CATEGORIES).filter(([c]) => c !== "other")].map(([c, label]) =>
-        h("button", { className: "chip" + (filter.cat === c ? " on" : ""), onclick: () => { filter.cat = c; render(); } }, label))),
+        h("button", { className: "chip" + (filter.cat === c ? " on" : ""), "aria-pressed": String(filter.cat === c), "data-focus": "chip:" + c, onclick: () => { filter.cat = c; render(); } }, label))),
     grid,
     customForm());
 }
 
 function customForm() {
-  const name = h("input", { placeholder: "Tool name", required: true, maxLength: 60 });
-  const site = h("input", { placeholder: "Website (optional)", type: "url" });
-  const cat = h("select", {}, Object.entries(CATEGORIES).map(([c, l]) => h("option", { value: c, selected: c === "other" }, l)));
+  const name = h("input", { placeholder: "Tool name", "aria-label": "Tool name", required: true, maxLength: 60 });
+  const site = h("input", { placeholder: "Website (optional)", "aria-label": "Website (optional)", inputMode: "url", autocapitalize: "off" });
+  const cat = h("select", { "aria-label": "Category" }, Object.entries(CATEGORIES).map(([c, l]) => h("option", { value: c, selected: c === "other" }, l)));
   return h("details", { className: "custom" },
     h("summary", {}, "Missing a tool? Add your own"),
     h("form", {
       onsubmit: (ev) => {
         ev.preventDefault();
+        if (!name.value.trim()) return name.focus();
         let d;
         try { d = new URL(/^https?:\/\//.test(site.value) ? site.value : "https://" + site.value).hostname; } catch {}
-        stack.t.push({ n: name.value.trim(), d: site.value && isDomain(d) ? d : undefined, c: cat.value, r: 0, f: new Date().toISOString().slice(0, 7) });
+        stack.t = clean({ t: [...stack.t, { n: name.value, d: site.value && isDomain(d) ? d : undefined, c: cat.value }] }).t;
         save(); render();
       },
-    }, name, site, cat, h("button", { type: "submit" }, "Add")));
+    }, name, site, cat, h("button", { type: "submit", "data-focus": "add" }, "Add")));
 }
 
 function editRow(e) {
   const t = info(e);
   const upd = (k) => (ev) => {
     const v = ev.target.value.trim();
-    if (v && (k !== "f" && k !== "e" || isMonth(v))) e[k] = v; else delete e[k];
+    if (v) e[k] = v; else delete e[k];
+    save();
+  };
+  // Safari has no month picker, so people type 03/2025 and similar.
+  const month = (k) => (ev) => {
+    const el = ev.target, v = el.value.trim(), m = parseMonth(v);
+    el.setAttribute("aria-invalid", String(!!v && !m));
+    if (v && !m) return;
+    if (m) { e[k] = m; el.value = m; } else delete e[k];
     save();
   };
   return h("li", { className: "edit-row" },
@@ -168,6 +179,7 @@ function editRow(e) {
       h("div", { className: "rate", role: "group", "aria-label": "Rating" },
         [1, 2, 3, 4, 5].map((n) => h("button", {
           className: "star" + (n <= e.r ? " on" : ""), title: `${n}/5`, "aria-label": `${n} of 5`,
+          "aria-pressed": String(n === e.r), "data-focus": `star:${key(e)}:${n}`,
           onclick: () => { e.r = e.r === n ? 0 : n; save(); render(); },
         }, "★"))),
       h("button", { className: "remove", title: "Remove", "aria-label": `Remove ${t.name}`,
@@ -176,8 +188,8 @@ function editRow(e) {
       h("label", {}, "How much",
         h("select", { onchange: upd("u") }, h("option", { value: "" }, "—"),
           Object.entries(USAGE).map(([k, l]) => h("option", { value: k, selected: e.u === k }, l)))),
-      h("label", {}, "Since", h("input", { type: "month", value: e.f || "", placeholder: "YYYY-MM", onchange: upd("f") })),
-      h("label", {}, "Stopped", h("input", { type: "month", value: e.e || "", placeholder: "YYYY-MM", onchange: (ev) => { upd("e")(ev); render(); } })),
+      h("label", {}, "Since", h("input", { type: "month", value: e.f || "", placeholder: "YYYY-MM", onchange: month("f") })),
+      h("label", {}, "Stopped", h("input", { type: "month", value: e.e || "", placeholder: "YYYY-MM", "data-focus": "stopped:" + key(e), onchange: month("e") })),
       h("label", { className: "wide" }, "Note",
         h("textarea", { rows: 2, maxLength: 500, value: e.m || "", placeholder: "What you use it for, what you like…", oninput: upd("m") }))));
 }
@@ -187,7 +199,7 @@ function editStack() {
     h("section", {},
       h("h1", {}, "Edit your stack"),
       h("div", { className: "edit-fields" },
-        h("label", {}, "Name", h("input", { value: stack.n, maxLength: 60, placeholder: "Roman", oninput: (ev) => { stack.n = ev.target.value; save(); } })),
+        h("label", {}, "Name", h("input", { value: stack.n, maxLength: 60, "data-focus": "name", placeholder: "Roman", oninput: (ev) => { stack.n = ev.target.value; save(); } })),
         h("label", { className: "wide" }, "About", h("input", { value: stack.b, maxLength: 200, placeholder: "Data engineer, Prague", oninput: (ev) => { stack.b = ev.target.value; save(); } })))),
     picker(),
     h("section", {},
@@ -205,7 +217,7 @@ function landing() {
     h("h1", {}, "Your AI stack, one link."),
     h("p", { className: "lead" }, "Click together the AI tools you use, rate them, add a note. You get a link to share. No sign-up: the link itself holds your stack."),
     h("div", { className: "actions" },
-      h("button", { className: "primary", onclick: () => { stack = clean({}); editing = true; render(); } }, "Start my stack"),
+      h("button", { className: "primary", onclick: () => { stack = clean({}); editing = true; render(); app.querySelector("[data-focus=name]").focus(); } }, "Start my stack"),
       own && h("a", { className: "button", href: own }, "Continue my last stack"),
       h("a", { className: "button", href: "#example" }, "See an example")));
 }
@@ -224,33 +236,42 @@ const EXAMPLE = {
 
 function toolbar() {
   if (!stack) return null;
+  const status = h("span", { className: "sr-only", role: "status" });
   const copy = h("button", { className: "primary", onclick: async () => {
-    await persist();
-    try { await navigator.clipboard.writeText(location.href); copy.textContent = "Link copied ✓"; }
+    await persist(editing);
+    try { await navigator.clipboard.writeText(location.href); copy.textContent = status.textContent = "Link copied ✓"; }
     catch { prompt("Copy your link:", location.href); }
-    setTimeout(() => (copy.textContent = "Copy share link"), 2000);
+    setTimeout(() => { copy.textContent = "Copy share link"; status.textContent = ""; }, 2000);
   } }, "Copy share link");
   return h("div", { className: "toolbar" },
-    h("button", { onclick: () => { editing = !editing; render(); } }, editing ? "Preview" : "Edit"),
-    stack.t.length ? copy : null,
+    h("button", { "data-focus": "toggle", onclick: () => { editing = !editing; render(); } }, editing ? "Preview" : "Edit"),
+    stack.t.length ? copy : null, status,
     h("a", { className: "button ghost", href: location.pathname, onclick: () => { stack = null; } }, "New"));
 }
 
+// Re-rendering replaces every node, so put keyboard focus back where it was.
 function render() {
+  const focused = document.activeElement?.dataset?.focus;
   app.replaceChildren(
     toolbar() || "",
     !stack ? landing() : editing ? editStack() : viewStack(),
     editing ? h("p", { className: "hint" }, "Everything lives in the link in your address bar. Bookmark it – it is the only copy. Editing someone else's link makes a new link; theirs stays as it was.") : "");
+  if (focused) app.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
 
 async function load() {
-  const m = location.hash.match(/^#s=([\w-]+)$/);
   if (location.hash === "#example") {
     stack = clean(EXAMPLE); editing = false;
     history.replaceState(null, "", location.pathname + "#s=" + (await encode(stack)));
-  } else if (m) {
-    try { stack = clean(await decode(m[1])); editing = false; }
-    catch { stack = null; render(); app.prepend(h("p", { className: "error" }, "This link is broken or incomplete.")); return; }
+  } else if (location.hash.startsWith("#s=")) {
+    // Links pasted into prose often pick up a trailing "." or ")".
+    const data = location.hash.slice(3).replace(/[.,;:!?)\]>'"]+$/, "");
+    try {
+      if (!/^[\w-]+$/.test(data)) throw new Error("bad link");
+      const raw = await decode(data);
+      if (!isStack(raw)) throw new Error("bad link");
+      stack = clean(raw); editing = false;
+    } catch { stack = null; render(); app.prepend(h("p", { className: "error", role: "alert" }, "This link is broken or incomplete.")); return; }
   } else stack = null;
   render();
 }
