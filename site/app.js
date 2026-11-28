@@ -1,7 +1,7 @@
 import { encode, decode } from "./codec.js";
 import { TOOLS, CATEGORIES } from "./tools.js";
+import { USAGE, clean, info, isDomain, isMonth } from "./stack.js";
 
-const USAGE = { d: "Daily driver", r: "Used for real", b: "Used a bit", t: "Tried" };
 const OWN_KEY = "my-ai-stack:own";
 const app = document.getElementById("app");
 
@@ -21,35 +21,10 @@ function h(tag, attrs = {}, ...kids) {
   return el;
 }
 
-const isDomain = (s) => typeof s === "string" && /^[a-z0-9.-]{1,253}$/i.test(s);
-const isMonth = (s) => typeof s === "string" && /^\d{4}-\d{2}$/.test(s);
-const str = (s, max) => (typeof s === "string" ? s.slice(0, max) : "");
-
-// The hash is untrusted input from whoever made the link.
-function clean(raw) {
-  const t = (Array.isArray(raw?.t) ? raw.t : []).slice(0, 300).flatMap((x) => {
-    const e = { r: Math.max(0, Math.min(5, x.r | 0)) };
-    if (TOOLS[x.i]) e.i = x.i;
-    else if (str(x.n, 60)) {
-      e.n = str(x.n, 60);
-      e.c = CATEGORIES[x.c] ? x.c : "other";
-      if (isDomain(x.d)) e.d = x.d;
-    } else return [];
-    if (USAGE[x.u]) e.u = x.u;
-    if (isMonth(x.f)) e.f = x.f;
-    if (isMonth(x.e)) e.e = x.e;
-    if (str(x.m, 500)) e.m = str(x.m, 500);
-    return [e];
-  });
-  return { n: str(raw?.n, 60), b: str(raw?.b, 200), s: str(raw?.s, 10), t };
-}
-
-const info = (e) =>
-  e.i ? TOOLS[e.i] : { id: "custom:" + e.n, name: e.n, domain: e.d, cat: e.c || "other" };
 const key = (e) => info(e).id;
 
 function logo(t, size = 32) {
-  const letter = h("span", { className: "logo letter", style: `--s:${size}px` }, t.name[0]?.toUpperCase());
+  const letter = h("span", { className: "logo letter", style: `--s:${size}px`, "aria-hidden": "true" }, t.name[0]?.toUpperCase());
   if (!t.domain) return letter;
   const img = h("img", {
     className: "logo",
@@ -127,7 +102,7 @@ function viewStack() {
       stack.b && h("p", { className: "bio" }, stack.b),
       h("p", { className: "muted" }, `${current.length} tools in use` + (stack.s ? ` · updated ${stack.s}` : ""))),
     !stack.t.length && h("p", { className: "empty" }, "No tools yet."),
-    grouped(current),
+    current.length ? h("section", {}, h("h2", {}, "Using now"), grouped(current)) : null,
     past.length ? h("section", {}, h("h2", {}, "Used before"), grouped(past)) : null,
     timeline(stack.t));
 }
@@ -209,7 +184,7 @@ function editRow(e) {
 function editStack() {
   return h("div", {},
     h("section", {},
-      h("h2", {}, "Your stack"),
+      h("h1", {}, "Edit your stack"),
       h("div", { className: "edit-fields" },
         h("label", {}, "Name", h("input", { value: stack.n, maxLength: 60, placeholder: "Roman", oninput: (ev) => { stack.n = ev.target.value; save(); } })),
         h("label", { className: "wide" }, "About", h("input", { value: stack.b, maxLength: 200, placeholder: "Data engineer, Prague", oninput: (ev) => { stack.b = ev.target.value; save(); } })))),
