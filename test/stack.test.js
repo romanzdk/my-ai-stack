@@ -86,3 +86,8 @@ test("isStack accepts only a plain object", async () => {
   assert.ok(isStack({ t: [] }));
   for (const x of [null, [], "x", 1]) assert.equal(isStack(x), false);
 });
+
+test("update date must look like YYYY-MM-DD", () => {
+  assert.equal(clean({ s: "2026-11-29" }).s, "2026-11-29");
+  assert.equal(clean({ s: "yesterday!" }).s, "");
+});

@@ -40,7 +40,7 @@ export function clean(raw) {
     seen.add(id);
     return [e];
   });
-  return { n: str(raw?.n, 60), b: str(raw?.b, 200), s: str(raw?.s, 10), t };
+  return { n: str(raw?.n, 60), b: str(raw?.b, 200), s: /^\d{4}-\d{2}-\d{2}$/.test(raw?.s) ? raw.s : "", t };
 }
 
 export const info = (e) =>
