@@ -1,0 +1,19 @@
+{
+  "name": "my-ai-stack",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Click together the AI tools you use and share one link. No sign-up.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 4173 --directory site",
+    "test": "node --test test/",
+    "e2e": "playwright test",
+    "check": "npm test && npm run e2e"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1"
+  },
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,38 @@
+name: Add a tool
+description: Suggest an AI tool for the catalog.
+title: "Add tool: "
+labels: [tool]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Tool name
+      placeholder: e.g. Granola
+    validations:
+      required: true
+  - type: input
+    id: website
+    attributes:
+      label: Website
+      description: The official domain. The logo is taken from it.
+      placeholder: https://granola.ai
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Assistants
+        - Coding
+        - Agents
+        - Frameworks & SDKs
+        - Observability & evals
+        - Automation
+        - Models, memory & infra
+        - Image
+        - Video
+        - Voice & audio
+        - Writing & productivity
+    validations:
+      required: true
