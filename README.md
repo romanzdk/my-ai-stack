@@ -12,7 +12,7 @@ Click together the AI tools you use, rate them, add a note – and share one lin
 
 ## Features
 
-- **200+ AI tools with logos** in 11 categories (plus *Other* for your own tools): assistants, coding, agents, frameworks, evals, automation, models, image, video, voice, productivity. Anything missing can be added as your own tool.
+- **280+ AI tools with logos** in 11 categories (plus *Other* for your own tools): assistants, coding, agents, frameworks, evals, automation, models, image, video, voice, productivity. Anything missing can be added as your own tool.
 - **Rating, usage and a note** per tool: tried → used a bit → used for real → daily driver. Tap a logo to see its note.
 - **History.** Each tool has a *since* and *stopped* month. Dropped tools stay greyed out in their category, and a timeline shows what you started and stopped.
 - **One link, no account.** Send it to anyone. Editing makes a new link; old links keep showing the stack as it was when they were made.
