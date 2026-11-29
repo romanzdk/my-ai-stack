@@ -1,0 +1,138 @@
+name: Add tool from issue
+
+# "Add a tool" issues: a bot comment previews the exact catalog line after every edit;
+# when the repo owner adds the label "approved", that line is added, tested, pushed and deployed.
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions: {}
+
+jobs:
+  preview:
+    if: >-
+      github.event.issue.state == 'open' &&
+      contains(github.event.issue.labels.*.name, 'tool') &&
+      (github.event.action == 'opened' || (github.event.action == 'edited' && github.event.changes.body))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: add-tool-preview-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/add-tool.js preview
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+      # One preview comment per issue, edited in place, so the newest preview is always the only one.
+      - name: Post or update the preview comment
+        run: |
+          id=$(gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- add-tool-preview -->"))) | .id' | tail -n 1)
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$GH_REPO/issues/comments/$id" -F body=@comment.md > /dev/null
+          else gh issue comment "$ISSUE" --body-file comment.md; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+
+  add:
+    if: >-
+      github.event.issue.state == 'open' &&
+      contains(github.event.issue.labels.*.name, 'tool') &&
+      github.event.action == 'labeled' && github.event.label.name == 'approved' &&
+      github.event.sender.login == github.repository_owner && github.event.sender.type == 'User'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: add-tool-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      actions: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # The issue as it is now, its preview comment and when that last changed, and when "approved" was added.
+      - name: Read the issue, its preview and the approval time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue view "$ISSUE" --json body --jq .body > body.txt
+          id=$(gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- add-tool-preview -->"))) | .id' | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api "repos/$GH_REPO/issues/comments/$id" --jq .body > preview.txt
+            gh api "repos/$GH_REPO/issues/comments/$id" --jq .updated_at > preview_at.txt
+          else : > preview.txt; : > preview_at.txt; fi
+          gh api "repos/$GH_REPO/issues/$ISSUE/events" --paginate \
+            --jq '.[] | select(.event == "labeled" and .label.name == "approved") | .created_at' | tail -n 1 > approved_at.txt
+      - id: add
+        run: >-
+          ISSUE_BODY="$(cat body.txt)" PREVIEW="$(cat preview.txt)"
+          PREVIEW_AT="$(cat preview_at.txt)" APPROVED_AT="$(cat approved_at.txt)"
+          node scripts/add-tool.js add
+      # Unit tests only: they need no npm packages, so no third-party code runs in this job.
+      - run: node --test "test/*.test.js"
+      - name: Commit and push to main
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.add.outputs.id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/tools.js
+          test "$(git diff --cached --name-only)" = "site/tools.js"
+          git commit -m "Add ${ID} to the catalog (closes #${ISSUE})"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
+          for _ in 1 2 3; do
+            if git push "$remote" HEAD:main; then echo "pushed=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            git pull --rebase "$remote" main
+            node --test "test/*.test.js"
+          done
+          exit 1
+      # Pushes made with GITHUB_TOKEN don't start other workflows; a dispatch does.
+      - name: Test and deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref main
+      - name: Tell the submitter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.add.outputs.id }}
+          RUNS: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/ci.yml
+        run: |
+          gh issue comment "$ISSUE" --body "Added to the catalog as \`${ID}\`. It goes live when the tests and deploy finish: ${RUNS}"
+          gh issue close "$ISSUE" --reason completed || true
+      - name: Report the problem
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSHED: ${{ steps.push.outputs.pushed }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$PUSHED" = "true" ]; then
+            gh issue comment "$ISSUE" --body "The tool was added to the catalog, but a later step failed (deploy or closing this issue): ${RUN}. The maintainer can run the CI workflow by hand."
+          else
+            { echo "This tool could not be added:"; echo; cat add-tool-error.txt 2>/dev/null || echo "A check failed, see ${RUN}"; echo; echo "Fix the issue if needed; the maintainer then adds \`approved\` again."; } > comment.md
+            gh issue comment "$ISSUE" --body-file comment.md
+            gh issue edit "$ISSUE" --remove-label approved || true
+          fi
