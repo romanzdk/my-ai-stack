@@ -122,14 +122,17 @@ jobs:
           run=""
           for _ in $(seq 1 30); do
             run=$(gh api "repos/$GH_REPO/actions/runs?event=pull_request&head_sha=$sha" \
-              --jq '.workflow_runs[] | select(.path == ".github/workflows/ci.yml") | .id' | head -n 1)
+              --jq '[.workflow_runs[] | select(.path | startswith(".github/workflows/ci.yml"))] | sort_by(.created_at) | last | .id // empty')
             [ -n "$run" ] && break
             sleep 5
           done
           test -n "$run"
           if [ "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" = "action_required" ]; then
             gh api -X POST "repos/$GH_REPO/actions/runs/$run/approve" > /dev/null
-            sleep 5
+            for _ in $(seq 1 30); do
+              [ "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" != "action_required" ] && break
+              sleep 5
+            done
           fi
           gh run watch "$run" --exit-status > /dev/null
       - name: Merge and deploy
