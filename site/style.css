@@ -111,7 +111,7 @@ main:has(.band) { max-width: 1040px; }
 .band-label { margin: 0; padding: 16px; display: flex; flex-direction: column; gap: 4px; font-size: 1.05rem; line-height: 1.25; color: #1c1917; background: var(--band); }
 .band-label .count { font-size: .85rem; font-weight: 500; }
 .icon { width: 28px; height: 28px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 4px; }
-.c-assistants { --band: #fcd34d; } .c-coding { --band: #bef264; } .c-agents { --band: #67e8f9; } .c-frameworks { --band: #c4b5fd; }
+.c-assistants { --band: #fcd34d; } .c-coding { --band: #bef264; } .c-skills { --band: #5eead4; } .c-agents { --band: #67e8f9; } .c-frameworks { --band: #c4b5fd; }
 .c-observability { --band: #f9a8d4; } .c-automation { --band: #fdba74; } .c-models { --band: #93c5fd; } .c-image { --band: #fca5a5; }
 .c-video { --band: #86efac; } .c-audio { --band: #fde68a; } .c-productivity { --band: #d8b4fe; } .c-other { --band: #e7e5e4; }
 .tiles { list-style: none; margin: 0; padding: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
