@@ -191,6 +191,15 @@ function fieldError(input, msg) {
   err.textContent = msg || "";
 }
 
+// "" for blank, null for not a domain.
+function toDomain(v) {
+  const s = v.trim();
+  if (!s) return "";
+  let d;
+  try { d = new URL(/^https?:\/\//.test(s) ? s : "https://" + s).hostname; } catch {}
+  return isDomain(d) && d.includes(".") ? d : null;
+}
+
 // Built once and reused, so its open state and typed text survive re-renders.
 let custom = null;
 function customForm() {
@@ -208,11 +217,8 @@ function customForm() {
         status.textContent = "";
         const n = name.value.trim();
         fieldError(name, n ? "" : "Enter a name.");
-        let d;
-        if (site.value.trim()) {
-          try { d = new URL(/^https?:\/\//.test(site.value.trim()) ? site.value.trim() : "https://" + site.value.trim()).hostname; } catch {}
-          fieldError(site, isDomain(d) && d.includes(".") ? "" : "Use a domain like example.com.");
-        } else fieldError(site, "");
+        const d = toDomain(site.value);
+        fieldError(site, d === null ? "Use a domain like example.com." : "");
         const invalid = custom.querySelector("[aria-invalid=true]");
         if (invalid) return invalid.focus();
         const before = stack.t.length;
@@ -252,6 +258,28 @@ function editRow(e, i, list) {
       h("input", { type: "month", value: e[k] || "", placeholder: "YYYY-MM", "aria-label": label(text), "aria-describedby": id, "data-focus": `${k}:${key(e)}`, onchange: month(k) }),
       h("span", { className: "field-error", id }));
   };
+  // Own tools: name and website stay editable. Refocus by row index, since the name is part of the key.
+  const own = (k, text, check, attrs) => {
+    const id = `err-${k}-${i}`;
+    return h("label", {}, text,
+      h("input", { ...attrs, value: e[k] || "", "aria-label": label(text), "aria-describedby": id, "data-focus": `${k}:${i}`,
+        onchange: (ev) => {
+          const v = check(ev.target.value);
+          fieldError(ev.target, v.error || "");
+          if (v.error) return;
+          if (v.value) e[k] = v.value; else delete e[k];
+          // change fires before Tab moves focus; render after it so focus lands on the next field.
+          save(); setTimeout(render);
+        } }),
+      h("span", { className: "field-error", id }));
+  };
+  const ownName = (v) => {
+    const n = clean({ t: [{ n: v }] }).t[0]?.n;
+    if (!n) return { error: "Enter a name." };
+    if (stack.t.some((x) => x !== e && key(x) === "custom:" + n)) return { error: `${n} is already in your stack.` };
+    return { value: n };
+  };
+  const ownSite = (v, d = toDomain(v)) => (d === null ? { error: "Use a domain like example.com." } : { value: d });
   const next = list[i + 1] || list[i - 1];
   return h("li", { className: "edit-row" },
     h("div", { className: "edit-head" }, logo(t), h("strong", {}, t.name),
@@ -264,8 +292,10 @@ function editRow(e, i, list) {
       h("button", { className: "remove", title: "Remove", "aria-label": `Remove ${t.name}`, "data-focus": "remove:" + key(e),
         onclick: () => { stack.t = stack.t.filter((x) => x !== e); save(); render(next ? "remove:" + key(next) : "rate"); } }, "✕")),
     h("div", { className: "edit-fields" },
+      !e.i && own("n", "Name", ownName, { maxLength: 60 }),
+      !e.i && own("d", "Website", ownSite, { inputMode: "url", autocapitalize: "off" }),
       h("label", {}, "How much",
-        h("select", { "aria-label": label("how much"), onchange: upd("u") }, h("option", { value: "" }, "—"),
+        h("select", { "aria-label": label("how much"), "data-focus": "u:" + key(e), onchange: upd("u") }, h("option", { value: "" }, "—"),
           Object.entries(USAGE).map(([k, l]) => h("option", { value: k, selected: e.u === k }, l)))),
       monthField("f", "Since"),
       monthField("e", "Stopped"),

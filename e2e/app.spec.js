@@ -288,6 +288,35 @@ test("custom form: bad website and duplicate name are explained, form stays open
   await expect(page.locator(".edit-row")).toHaveCount(1);
 });
 
+test("own tool: name and website can be changed after adding", async ({ page }) => {
+  await page.goto("/");
+  await page.goto(await linkFor(page, { t: [{ n: "Mine", d: "mine.dev" }, { n: "Other" }, { i: "cursor" }] }));
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByLabel("Cursor: Name")).toHaveCount(0);
+  await noSeriousA11yIssues(page);
+  const name = page.getByLabel("Mine: Name");
+  await name.fill("Other");
+  await name.press("Tab");
+  await expect(page.getByText("Other is already in your stack.")).toBeVisible();
+  await name.fill("   ");
+  await name.press("Tab");
+  await expect(page.getByText("Enter a name.")).toBeVisible();
+  await name.fill("Renamed");
+  await name.press("Tab");
+  await expect(page.getByLabel("Renamed: Website")).toBeFocused();
+  await page.getByLabel("Renamed: Website").fill("foo bar");
+  await page.getByLabel("Renamed: Website").press("Tab");
+  await expect(page.getByText("Use a domain like example.com.")).toBeVisible();
+  await page.getByLabel("Renamed: Website").fill("https://renamed.io/x");
+  await page.getByLabel("Renamed: Website").press("Tab");
+  await expect(page.getByLabel("Renamed: how much")).toBeFocused();
+  await page.getByRole("button", { name: "Back to stack" }).click();
+  await page.getByRole("button", { name: /^Renamed/ }).click();
+  await expect(page.getByRole("dialog").locator(".domain")).toHaveText("renamed.io");
+  await expect.poll(() => page.evaluate(async () => (await (await import("/codec.js")).decode(location.hash.slice(3))).t[0]))
+    .toMatchObject({ n: "Renamed", d: "renamed.io" });
+});
+
 test("stopped before since is refused with a message", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Start my stack" }).click();
