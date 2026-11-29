@@ -55,6 +55,14 @@ function A({ h, stack, logo, heading, stars }) {
 }
 
 // ---------- B: logo wall by category (tap for the note) ----------
+const catIcon = (c) => {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), use = document.createElementNS(NS, "use");
+  svg.setAttribute("class", "pb-icon");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", `proto-icons.svg#${c}`);
+  svg.append(use);
+  return svg;
+};
 const SHORT = { d: "Daily", r: "Real use", b: "A bit", t: "Tried" };
 function B({ h, stack, logo, heading, stars }) {
   const now = stack.t.filter((e) => !e.e), past = stack.t.filter((e) => e.e);
@@ -81,7 +89,7 @@ function B({ h, stack, logo, heading, stars }) {
       stack.b && h("p", { className: "bio" }, stack.b),
       h("p", { className: "muted" }, `${now.length} tools in use` + (past.length ? ` · ${past.length} dropped` : "") + " · tap a logo for the note")),
     ...bands.map(([c, list]) => h("section", { className: `pb-band pb-c-${c}` },
-      h("h2", { className: "pb-label" }, CATEGORIES[c], h("span", {}, list.filter((e) => !e.e).length)),
+      h("h2", { className: "pb-label" }, catIcon(c), CATEGORIES[c], h("span", {}, list.filter((e) => !e.e).length)),
       h("div", { className: "pb-tiles" }, list.flatMap(tile)))));
 }
 

@@ -111,3 +111,6 @@
 .pc-notes blockquote { margin: 8px 0 0; color: var(--muted); font-size: .95rem; }
 @media (max-width: 760px) { .pc-bento { grid-template-columns: 1fr 1fr; } .pc-cat { grid-column: 1 / -1; }
   .pc-axis { margin-left: 110px; } .pc-chart li { grid-template-columns: 110px 1fr; } }
+.pb-icon { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 4px; }
+.pb-label { justify-content: flex-start; }
+@media (max-width: 560px) { .pb-label { align-items: center; gap: 10px; } .pb-icon { width: 22px; height: 22px; margin: 0; } .pb-label span { margin-left: auto; } }
