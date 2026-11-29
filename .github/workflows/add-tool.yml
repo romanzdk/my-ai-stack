@@ -1,7 +1,8 @@
 name: Add tool from issue
 
 # "Add a tool" issues: a bot comment previews the exact catalog line after every edit;
-# when the repo owner adds the label "approved", that line is added, tested, pushed and deployed.
+# when the repo owner adds the label "approved", that line goes in through a pull request that the
+# workflow tests, merges and deploys (main only accepts PRs with passing tests).
 on:
   issues:
     types: [opened, edited, labeled]
@@ -51,7 +52,7 @@ jobs:
       github.event.action == 'labeled' && github.event.label.name == 'approved' &&
       github.event.sender.login == github.repository_owner && github.event.sender.type == 'User'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     concurrency:
       group: add-tool-${{ github.event.issue.number }}
       cancel-in-progress: false
@@ -59,6 +60,7 @@ jobs:
       contents: write
       issues: write
       actions: write
+      pull-requests: write
     env:
       GH_REPO: ${{ github.repository }}
       ISSUE: ${{ github.event.issue.number }}
@@ -91,29 +93,47 @@ jobs:
           node scripts/add-tool.js add
       # Unit tests only: they need no npm packages, so no third-party code runs in this job.
       - run: node --test "test/*.test.js"
-      - name: Commit and push to main
-        id: push
+      - name: Open a pull request
+        id: pr
         env:
           GH_TOKEN: ${{ github.token }}
           ID: ${{ steps.add.outputs.id }}
         run: |
+          branch="add-tool/${ISSUE}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
           git add site/tools.js
           test "$(git diff --cached --name-only)" = "site/tools.js"
-          git commit -m "Add ${ID} to the catalog (closes #${ISSUE})"
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
-          for _ in 1 2 3; do
-            if git push "$remote" HEAD:main; then echo "pushed=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-            git pull --rebase "$remote" main
-            node --test "test/*.test.js"
-          done
-          exit 1
-      # Pushes made with GITHUB_TOKEN don't start other workflows; a dispatch does.
-      - name: Test and deploy
+          git commit -m "Add ${ID} to the catalog"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" "HEAD:refs/heads/${branch}"
+          gh pr create --base main --head "$branch" --title "Add ${ID} to the catalog" --body "Closes #${ISSUE}. Added by the add-tool workflow after approval."
+          echo "branch=${branch}" >> "$GITHUB_OUTPUT"
+      # A PR opened with GITHUB_TOKEN doesn't start CI by itself; a dispatch does, and its
+      # "Unit and browser tests" check on the PR's commit is what the main branch rules require.
+      - name: Run the tests on the pull request
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run ci.yml --ref main
+          BRANCH: ${{ steps.pr.outputs.branch }}
+        run: |
+          gh workflow run ci.yml --ref "$BRANCH"
+          sha=$(git rev-parse HEAD)
+          for _ in $(seq 1 30); do
+            run=$(gh run list --workflow ci.yml --branch "$BRANCH" --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$run" ] && break
+            sleep 5
+          done
+          test -n "$run"
+          gh run watch "$run" --exit-status > /dev/null
+      - name: Merge and deploy
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.pr.outputs.branch }}
+        run: |
+          gh pr merge "$BRANCH" --squash --delete-branch
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+          gh workflow run ci.yml --ref main
       - name: Tell the submitter
         env:
           GH_TOKEN: ${{ github.token }}
@@ -126,11 +146,14 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-          PUSHED: ${{ steps.push.outputs.pushed }}
+          MERGED: ${{ steps.merge.outputs.merged }}
+          BRANCH: ${{ steps.pr.outputs.branch }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          if [ "$PUSHED" = "true" ]; then
+          if [ "$MERGED" = "true" ]; then
             gh issue comment "$ISSUE" --body "The tool was added to the catalog, but a later step failed (deploy or closing this issue): ${RUN}. The maintainer can run the CI workflow by hand."
+          elif [ -n "$BRANCH" ]; then
+            gh issue comment "$ISSUE" --body "A pull request with this tool was opened, but its tests or the merge failed: ${RUN}. The maintainer can check and merge it by hand."
           else
             { echo "This tool could not be added:"; echo; cat add-tool-error.txt 2>/dev/null || echo "A check failed, see ${RUN}"; echo; echo "Fix the issue if needed; the maintainer then adds \`approved\` again."; } > comment.md
             gh issue comment "$ISSUE" --body-file comment.md
