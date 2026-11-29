@@ -1,6 +1,12 @@
 import { encode, decode } from "./codec.js";
 import { TOOLS, CATEGORIES } from "./tools.js";
 import { USAGE, clean, info, isDomain, isStack, parseMonth } from "./stack.js";
+import { VARIANTS, switcher } from "./proto-variants.js";
+
+// PROTOTYPE: ?variant=A|B|C swaps the stack view.
+const VARIANT = VARIANTS[new URLSearchParams(location.search).get("variant")] ? new URLSearchParams(location.search).get("variant") : "";
+document.documentElement.classList.add("v-" + (VARIANT || "0"));
+document.body.append(switcher((...a) => h(...a), VARIANT));
 
 const OWN_KEY = "my-ai-stack:own";
 const app = document.getElementById("app");
@@ -48,7 +54,7 @@ let saveTimer = null;
 async function persist(own) {
   clearTimeout(saveTimer);
   saveTimer = null;
-  const url = location.pathname + "#s=" + (await encode(stack));
+  const url = location.pathname + location.search + "#s=" + (await encode(stack));
   history.replaceState(null, "", url);
   if (own) try { localStorage.setItem(OWN_KEY, url); } catch {}
 }
@@ -100,6 +106,7 @@ function timeline(entries) {
 const heading = (text) => h("h1", { tabIndex: -1, "data-focus": "h1" }, text);
 
 function viewStack() {
+  if (VARIANT) return VARIANTS[VARIANT]({ h, stack, logo, heading, stars });
   const current = stack.t.filter((e) => !e.e);
   const past = stack.t.filter((e) => e.e);
   return h("div", {},
@@ -263,7 +270,7 @@ function ownLink() {
   let own = null;
   try { own = localStorage.getItem(OWN_KEY); } catch {}
   // Other pages on the shared github.io origin can write this key, so only accept our own link shape.
-  return typeof own === "string" && own.startsWith(location.pathname + "#s=") && /^[^#]*#s=[\w-]+$/.test(own) ? own : null;
+  return typeof own === "string" && own.startsWith(location.pathname + location.search + "#s=") && /^[^#]*#s=[\w-]+$/.test(own) ? own : null;
 }
 
 function landing() {
@@ -324,7 +331,7 @@ async function load(ev) {
   const focus = ev ? "h1" : undefined;
   if (location.hash === "#example") {
     const example = clean(EXAMPLE);
-    const url = location.pathname + "#s=" + (await encode(example));
+    const url = location.pathname + location.search + "#s=" + (await encode(example));
     if (id !== loads) return;
     stack = example; editing = false;
     history.replaceState(null, "", url);
