@@ -8,13 +8,13 @@ Click together the AI tools you use, rate them, add a note – and share one lin
 
 **→ [romanzdk.github.io/my-ai-stack](https://romanzdk.github.io/my-ai-stack/)** · [see an example](https://romanzdk.github.io/my-ai-stack/#example)
 
-![An example stack: tools grouped by category, a "Used before" section and a timeline](docs/screenshot.png)
+![An example stack: a row of tool logos per category, each with how much it is used, and a timeline](docs/screenshot.png)
 
 ## Features
 
 - **100+ AI tools with logos** in 11 categories (plus *Other* for your own tools): assistants, coding, agents, frameworks, evals, automation, models, image, video, voice, productivity. Anything missing can be added as your own tool.
-- **Rating, usage and a note** per tool: tried → used a bit → used for real → daily driver.
-- **History.** Each tool has a *since* and *stopped* month. The page shows what you use now, what you used before and a timeline of changes.
+- **Rating, usage and a note** per tool: tried → used a bit → used for real → daily driver. Tap a logo to see its note.
+- **History.** Each tool has a *since* and *stopped* month. Dropped tools stay greyed out in their category, and a timeline shows what you started and stopped.
 - **One link, no account.** Send it to anyone. Editing makes a new link; old links keep showing the stack as it was when they were made.
 - Works on phones, in dark mode and with a keyboard or screen reader.
 
@@ -87,4 +87,4 @@ Missing a tool? [Open an issue](https://github.com/romanzdk/my-ai-stack/issues/n
 
 ## License
 
-[MIT](LICENSE) © Roman Žydyk. Tool names and logos belong to their owners.
+[MIT](LICENSE) © Roman Žydyk. Tool names and logos belong to their owners. Category icons: [Lucide](https://lucide.dev) (ISC).
