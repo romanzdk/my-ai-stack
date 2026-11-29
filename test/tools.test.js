@@ -19,3 +19,9 @@ test("catalog ids are unique", async () => {
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(ids.length, Object.keys(TOOLS).length);
 });
+
+test("every category has an icon in site/icons.svg", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const svg = await readFile(new URL("../site/icons.svg", import.meta.url), "utf8");
+  for (const c of Object.keys(CATEGORIES)) assert.match(svg, new RegExp(`<symbol id="${c}"`), c);
+});
