@@ -107,8 +107,11 @@ jobs:
           test "$(git diff --cached --name-only)" = "site/tools.js"
           git commit -m "Add ${ID} to the catalog"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" "HEAD:refs/heads/${branch}"
-          gh pr create --base main --head "$branch" --title "Add ${ID} to the catalog" --body "Closes #${ISSUE}. Added by the add-tool workflow after approval."
           echo "branch=${branch}" >> "$GITHUB_OUTPUT"
+          # A retry after a failed attempt reuses the open PR; the force push above updated it.
+          if [ "$(gh pr view "$branch" --json state --jq .state 2>/dev/null)" != "OPEN" ]; then
+            gh pr create --base main --head "$branch" --title "Add ${ID} to the catalog" --body "Closes #${ISSUE}. Added by the add-tool workflow after approval."
+          fi
       # A PR opened with GITHUB_TOKEN doesn't start CI by itself; a dispatch does, and its
       # "Unit and browser tests" check on the PR's commit is what the main branch rules require.
       - name: Run the tests on the pull request
@@ -131,7 +134,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.pr.outputs.branch }}
         run: |
-          gh pr merge "$BRANCH" --squash --delete-branch
+          gh pr merge "$BRANCH" -R "$GH_REPO" --squash --delete-branch
           echo "merged=true" >> "$GITHUB_OUTPUT"
           gh workflow run ci.yml --ref main
       - name: Tell the submitter
