@@ -283,7 +283,7 @@ function editStack() {
     picker(),
     h("section", {},
       h("h2", { tabIndex: -1, "data-focus": "rate" }, `2. Rate and comment (${stack.t.length})`),
-      h("p", { className: "muted" }, "Set “Stopped” when you drop a tool – it moves to “Used before” and shows in the timeline."),
+      h("p", { className: "muted" }, "Set “Stopped” when you drop a tool – it stays greyed out in its category and shows in the timeline."),
       h("ul", { className: "edit-list" }, stack.t.map(editRow))));
 }
 
@@ -338,7 +338,9 @@ const EXAMPLE = {
 };
 
 function toolbar() {
-  if (!stack) return null;
+  const home = h("a", { className: "brand", href: location.pathname, onclick: () => { stack = null; } },
+    h("img", { src: "favicon.svg", alt: "", width: 24, height: 24 }), h("span", { className: "wide-only" }, "My AI Stack"));
+  if (!stack) return h("header", { className: "toolbar" }, home);
   const status = h("span", { className: "sr-only", role: "status" });
   const copy = h("button", { className: "primary", onclick: async () => {
     // Safari drops clipboard access after a slow await, so skip the encode when the URL is already current.
@@ -347,10 +349,11 @@ function toolbar() {
     catch { prompt("Copy your link:", location.href); }
     setTimeout(() => { copy.textContent = "Copy share link"; status.textContent = ""; }, 2000);
   } }, "Copy share link");
-  return h("div", { className: "toolbar" },
-    h("button", { "data-focus": "toggle", onclick: () => { editing = !editing; render(); } }, editing ? "Preview" : "Edit"),
+  return h("header", { className: "toolbar" }, home,
+    h("button", { "data-focus": "toggle", onclick: () => { editing = !editing; render(); } },
+      ...(editing ? [h("span", { "aria-hidden": "true" }, "← "), "Back", h("span", { className: "wide-only" }, " to stack")] : ["Edit"])),
     stack.t.length ? copy : null, status,
-    h("a", { className: "button ghost", href: location.pathname, onclick: () => { stack = null; } }, "New"));
+    h("a", { className: "button ghost wide-only", href: location.pathname, onclick: () => { stack = null; } }, "New"));
 }
 
 // Re-rendering replaces every node, so put keyboard focus back where it was (or where asked).
@@ -358,7 +361,7 @@ function toolbar() {
 function render(focus) {
   focus ??= document.activeElement?.dataset?.focus;
   app.replaceChildren(
-    toolbar() || "",
+    toolbar(),
     !stack ? landing() : editing ? editStack() : viewStack(),
     editing ? h("p", { className: "hint" }, "Everything lives in the link in your address bar. Bookmark it – it is the only copy. Editing someone else's link makes a new link; theirs stays as it was.") : "");
   if (focus) app.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus();
