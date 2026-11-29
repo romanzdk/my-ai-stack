@@ -296,13 +296,16 @@ function ownLink() {
   return typeof own === "string" && own.startsWith(location.pathname + "#s=") && /^[^#]*#s=[\w-]+$/.test(own) ? own : null;
 }
 
+// Events carry only a fixed name, never anything from the stack.
+const track = (name) => window.goatcounter?.count?.({ path: name, title: name, event: true });
+
 function landing() {
   const own = ownLink();
   return h("div", { className: "landing" },
     heading("Your AI stack, one link."),
     h("p", { className: "lead" }, "Click together the AI tools you use, rate them, add a note. You get a link to share. No sign-up: the link itself holds your stack."),
     h("div", { className: "actions" },
-      h("button", { className: "primary", onclick: () => { stack = clean({}); editing = true; render("name"); } }, "Start my stack"),
+      h("button", { className: "primary", onclick: () => { track("start-stack"); stack = clean({}); editing = true; render("name"); } }, "Start my stack"),
       own && h("a", { className: "button", href: own }, "Continue my last stack")),
     preview(),
     // Safari drops list semantics when list-style is none.
@@ -345,6 +348,7 @@ function toolbar() {
   const copy = h("button", { className: "primary", onclick: async () => {
     // Safari drops clipboard access after a slow await, so skip the encode when the URL is already current.
     if (saveTimer) await persist(true);
+    track("copy-link");
     try { await navigator.clipboard.writeText(location.href); copy.textContent = status.textContent = "Link copied ✓"; }
     catch { prompt("Copy your link:", location.href); }
     setTimeout(() => { copy.textContent = "Copy share link"; status.textContent = ""; }, 2000);
@@ -378,6 +382,7 @@ async function load(ev) {
     const url = location.pathname + "#s=" + (await encode(example));
     if (id !== loads) return;
     stack = example; editing = false;
+    track("open-example");
     history.replaceState(null, "", url);
   } else if (location.hash.startsWith("#s=")) {
     // Links pasted into prose often pick up a trailing "." or ")".
