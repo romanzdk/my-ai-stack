@@ -4,7 +4,7 @@ Thanks for helping! Small pull requests are welcome.
 
 ## Add a tool
 
-The easiest way: [fill in the "Add a tool" form](https://github.com/romanzdk/my-ai-stack/issues/new?template=tool.yml). A bot comment shows the exact catalog line, or what to fix; it updates whenever you edit the issue. When the repo owner adds the label `approved` (nobody else's label counts), a workflow adds that line to the catalog and deploys the site.
+The easiest way: [fill in the "Add a tool" form](https://github.com/romanzdk/my-ai-stack/issues/new?template=tool.yml). A bot comment shows the exact catalog line, or what to fix; it updates whenever you edit the issue. When the repo owner adds the label `approved` (nobody else's label counts), a workflow adds that line to the catalog and deploys the site. An issue closed without the label means the tool was not added.
 
 Or by hand:
 
