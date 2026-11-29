@@ -56,7 +56,7 @@ test("build a stack, share the link, open it elsewhere", async ({ page, context 
   await page.keyboard.press("Tab");
   await noSeriousA11yIssues(page);
 
-  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("button", { name: "Back to stack" }).click();
   await expect(page).toHaveURL(/#s=[\w-]+$/);
   const url = page.url();
 
@@ -161,7 +161,7 @@ test("typed month like 03/2025 is kept, nonsense is flagged", async ({ page }) =
   await since.evaluate((el) => { el.type = "text"; });
   await since.fill("03/2025");
   await since.press("Tab");
-  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("button", { name: "Back to stack" }).click();
   await page.getByRole("button", { name: /^Cursor/ }).click();
   await expect(page.getByRole("dialog")).toContainText("since Mar 2025");
   await page.keyboard.press("Escape");
@@ -218,7 +218,7 @@ test("custom tool: website without https is accepted, blank name is not", async 
   await page.getByLabel("Tool name").fill("My Tool");
   await page.getByLabel("Website (optional)").fill("example.com");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("button", { name: "Back to stack" }).click();
   await page.getByRole("button", { name: /^My Tool/ }).click();
   await expect(page.getByRole("dialog").locator(".domain")).toHaveText("example.com");
 });
@@ -248,14 +248,14 @@ test("damaged links: trailing punctuation still works, the rest says broken", as
   }
 });
 
-test("Stopped typed as text and then Preview works on the first click", async ({ page }) => {
+test("Stopped typed as text and then Back to stack works on the first click", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Start my stack" }).click();
   await page.getByRole("button", { name: "Cursor", exact: true }).click();
   const stopped = page.getByLabel("Stopped");
   await stopped.evaluate((el) => { el.type = "text"; });
   await stopped.fill("2026-10");
-  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("button", { name: "Back to stack" }).click();
   await expect(page.locator(".tile.gone", { hasText: "Cursor" })).toBeVisible();
 });
 
@@ -298,7 +298,7 @@ test("stopped before since is refused with a message", async ({ page }) => {
   await page.getByLabel("Stopped").press("Tab");
   await expect(page.getByText("Stopped must be after Since.")).toBeVisible();
   await expect(page.getByLabel("Stopped")).toHaveAttribute("aria-invalid", "true");
-  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("button", { name: "Back to stack" }).click();
   await expect(page.locator(".tile.gone")).toHaveCount(0);
 });
 
@@ -427,5 +427,15 @@ test("unknown pages show a 404 with a way back", async ({ page }) => {
   expect(await page.evaluate(() => getComputedStyle(document.body).margin)).toBe("0px");
   await noSeriousA11yIssues(page);
   await page.getByRole("link", { name: "Go to My AI Stack" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your AI stack, one link.");
+});
+
+test("edit page has the site header and a way back to the stack", async ({ page }) => {
+  await page.goto("/#example");
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByRole("heading", { name: "Edit your stack" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to stack" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alex's AI stack");
+  await page.getByRole("link", { name: "My AI Stack" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your AI stack, one link.");
 });
