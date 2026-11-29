@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { TOOLS, CATEGORIES } from "../site/tools.js";
 import { isDomain } from "../site/stack.js";
@@ -21,7 +22,6 @@ test("catalog ids are unique", async () => {
 });
 
 test("every category has an icon in site/icons.svg", async () => {
-  const { readFile } = await import("node:fs/promises");
   const svg = await readFile(new URL("../site/icons.svg", import.meta.url), "utf8");
   for (const c of Object.keys(CATEGORIES)) assert.match(svg, new RegExp(`<symbol id="${c}"`), c);
 });

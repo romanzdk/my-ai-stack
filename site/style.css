@@ -104,12 +104,16 @@ main:has(.band) { max-width: 1040px; }
 .tile .logo { background: #fff; padding: 4px; }
 .tile .logo.letter { background: var(--accent-soft); padding: 0; }
 .tile-name { font-size: .85rem; line-height: 1.2; text-align: center; }
+.tile .domain { font-size: .72rem; color: var(--muted); text-align: center; line-height: 1.2; }
+.tile:hover { border-color: var(--accent); }
+li:has(> .pop:popover-open) > .tile { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .usage { font-size: .75rem; font-weight: 600; color: var(--muted); }
 .u-d .usage { color: var(--u-d); } .u-r .usage { color: var(--u-r); } .u-b .usage { color: var(--u-b); }
 .tile.gone .logo { filter: grayscale(1); opacity: .6; }
 .tile.gone .tile-name { text-decoration: line-through; color: var(--muted); }
 .dot { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-.pop { width: min(420px, calc(100vw - 32px)); padding: 20px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--fg); box-shadow: 0 20px 60px var(--shadow); overflow-wrap: anywhere; }
+.pop { width: min(420px, calc(100vw - 32px)); padding: 20px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--fg); box-shadow: 0 20px 60px var(--shadow); overflow-wrap: anywhere;
+  max-height: calc(100dvh - 32px); overflow: auto; }
 .pop::backdrop { background: var(--scrim); }
 .pop-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; font-size: 1.1rem; }
 .pop-head > div { min-width: 0; }

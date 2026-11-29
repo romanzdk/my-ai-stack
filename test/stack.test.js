@@ -91,3 +91,11 @@ test("update date must look like YYYY-MM-DD", () => {
   assert.equal(clean({ s: "2026-11-29" }).s, "2026-11-29");
   assert.equal(clean({ s: "yesterday!" }).s, "");
 });
+
+test("bidi controls are removed from names, bio and notes; emoji stay whole", () => {
+  const s = clean({ n: "a\u202Eb", b: "x\u2066y\u200Fz", t: [{ n: "evil\u202Emoc.elgoog", m: "n\u061Cote 👨‍👩‍👧" }] });
+  assert.equal(s.n, "ab");
+  assert.equal(s.b, "xyz");
+  assert.equal(s.t[0].n, "evilmoc.elgoog");
+  assert.equal(s.t[0].m, "note 👨‍👩‍👧");
+});

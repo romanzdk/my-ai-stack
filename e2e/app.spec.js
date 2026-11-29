@@ -107,6 +107,7 @@ test("hostile link content is ignored or shown as text", async ({ page }) => {
   await expect(page.getByRole("dialog").getByText("<b>bold</b>")).toBeVisible();
   await expect(page.getByRole("link", { name: "Evil" })).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await expect(page.locator(".tile", { hasText: "Phish" }).locator(".domain")).toHaveText("evil.example");
   await page.getByRole("button", { name: /^Phish/ }).click();
   await expect(page.getByRole("dialog").locator(".domain")).toHaveText("evil.example");
   expect(await page.evaluate(() => window.pwned)).toBeUndefined();
@@ -320,20 +321,24 @@ test("category wall: real categories with icons, most used first, dropped stays 
     { i: "cursor", u: "d", f: "2024-01", e: "2025-01" },
     { i: "claude-code", u: "d", m: "Main agent" },
     { i: "n8n", u: "r" },
+    { i: "midjourney", e: "2025-01" },
   ] });
   await page.goto(url);
   const bands = page.locator(".band");
-  await expect(bands.locator("h2")).toHaveText([/^Coding/, /^Automation/]);
-  await expect(bands.locator(".band-label svg")).toHaveCount(2);
+  await expect(bands.locator("h2")).toHaveText([/^Coding/, /^Automation/, /^Image/]);
+  await expect(bands.locator(".band-label svg")).toHaveCount(3);
+  await expect(bands.first().locator(".count")).toHaveText("2 in use");
+  await expect(page.getByRole("heading", { name: "Image", exact: true })).toBeVisible();
   const coding = bands.first().locator(".tile");
   await expect(coding).toHaveText([/Claude Code.*Daily driver/, /OpenAI Codex.*Tried/, /Cursor.*Dropped/]);
   await expect(coding.nth(2)).toHaveClass(/gone/);
   await expect(page.getByRole("button", { name: "Claude Code Daily driver", exact: true })).toHaveAccessibleDescription("Has a note");
-  await expect(page.getByText("3 tools in use · 1 dropped")).toBeVisible();
-  await expect(page.locator(".timeline li")).toHaveCount(2);
+  await expect(page.getByText("3 tools in use · 2 dropped")).toBeVisible();
+  await expect(page.locator(".timeline li")).toHaveCount(3);
   await expect(page.getByRole("heading", { name: "Coding 2 in use" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Cursor/ })).toHaveAttribute("aria-haspopup", "dialog");
   await page.getByRole("button", { name: /^Cursor/ }).click();
-  await expect(page.getByRole("dialog")).toContainText("Dropped · was Daily driver · Jan 2024 – Jan 2025");
+  await expect(page.getByRole("dialog")).toContainText("Dropped (was daily driver) · Jan 2024 – Jan 2025");
 });
 
 test("tile opens a dialog with the details; Esc closes it and focus returns", async ({ page }) => {
@@ -351,4 +356,14 @@ test("tile opens a dialog with the details; Esc closes it and focus returns", as
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(tile).toBeFocused();
+});
+
+test("a long note fits in the dialog on a short landscape phone", async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 300 });
+  await page.goto("/");
+  await page.goto(await linkFor(page, { t: [{ i: "cursor", m: "word ".repeat(100) }] }));
+  await page.getByRole("button", { name: /^Cursor/ }).click();
+  const box = await page.getByRole("dialog").boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(300);
 });

@@ -62,7 +62,7 @@ addEventListener("pagehide", () => { if (saveTimer) persist(true); });
 // ---------- view ----------
 
 // Most used first; dropped tools last but still in their category.
-const ORDER = [...Object.keys(USAGE), undefined];
+const ORDER = ["d", "r", "b", "t", undefined];
 const rank = (e) => (e.e ? ORDER.length : ORDER.indexOf(e.u));
 
 function icon(cat) {
@@ -81,7 +81,7 @@ function tile(e) {
   const t = info(e), id = `tool-${++pops}`;
   const usage = e.e ? "Dropped" : USAGE[e.u];
   const when = e.f && e.e ? `${monthLabel(e.f)} – ${monthLabel(e.e)}` : e.f ? `since ${monthLabel(e.f)}` : e.e && `until ${monthLabel(e.e)}`;
-  const meta = [usage, e.e && USAGE[e.u] && "was " + USAGE[e.u], when].filter(Boolean).join(" · ");
+  const meta = [e.e && USAGE[e.u] ? `Dropped (was ${USAGE[e.u].toLowerCase()})` : usage, when].filter(Boolean).join(" · ");
   const pop = h("div", { className: "pop", id, popover: "auto", role: "dialog", "aria-labelledby": id + "-name" },
     h("div", { className: "pop-head" }, logo(t, 48),
       h("div", {},
@@ -93,9 +93,11 @@ function tile(e) {
     e.m && h("p", { className: "note" }, e.m));
   const btn = h("button", {
     className: "tile" + (e.e ? " gone" : e.u ? " u-" + e.u : ""), "data-focus": "tile:" + key(e),
+    "aria-haspopup": "dialog",
     "aria-describedby": e.m ? id + "-hint" : null,
   },
     logo(t, 48), h("span", { className: "tile-name" }, t.name), " ",
+    !e.i && t.domain && h("span", { className: "domain" }, t.domain), " ",
     usage && h("span", { className: "usage" }, usage),
     e.m && h("span", { className: "dot", "aria-hidden": "true" }),
     e.m && h("span", { id: id + "-hint", hidden: true }, "Has a note"));
@@ -133,7 +135,7 @@ function viewStack() {
     !stack.t.length && h("p", { className: "empty" }, "No tools yet."),
     bands.map(([c, list]) => h("section", { className: `band c-${c}` },
       h("h2", { className: "band-label" }, icon(c), CATEGORIES[c],
-        h("span", { className: "count" }, list.filter((e) => !e.e).length, h("span", { className: "sr-only" }, " in use"))),
+        " ", list.some((e) => !e.e) && h("span", { className: "count" }, `${list.filter((e) => !e.e).length} in use`)),
       h("ul", { className: "tiles" }, list.map(tile)))),
     timeline(stack.t));
 }
