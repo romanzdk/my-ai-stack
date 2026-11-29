@@ -367,3 +367,46 @@ test("a long note fits in the dialog on a short landscape phone", async ({ page 
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(300);
 });
+
+test("stars, chips and remove are big enough to tap (44 px)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  await page.getByRole("button", { name: "Cursor", exact: true }).click();
+  for (const el of [page.getByRole("button", { name: "1 of 5" }), page.getByRole("button", { name: "Remove Cursor" }), page.locator(".chip").first()]) {
+    const box = await el.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  }
+  for (const width of [360, 412, 540]) {
+    await page.setViewportSize({ width, height: 740 });
+    const star = await page.getByRole("button", { name: "5 of 5" }).boundingBox();
+    const remove = await page.getByRole("button", { name: "Remove Cursor" }).boundingBox();
+    expect(remove.y, `✕ on the stars' line at ${width} px`).toBe(star.y);
+    expect(remove.x + remove.width).toBeLessThanOrEqual(width);
+  }
+});
+
+test("on a phone, skip to rating jumps past the tool list; on desktop it is hidden", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  await page.getByRole("button", { name: "Cursor", exact: true }).click();
+  await page.getByRole("button", { name: "Skip to rating" }).click();
+  const rate = page.getByRole("heading", { name: /^2\. Rate and comment/ });
+  await expect(rate).toBeFocused();
+  await expect(rate).toBeInViewport();
+  await expect(page).toHaveURL(/#s=[\w-]+$/);
+  await page.setViewportSize({ width: 1024, height: 740 });
+  await expect(page.getByRole("button", { name: "Skip to rating" })).toBeHidden();
+});
+
+test("unknown pages show a 404 with a way back", async ({ page }) => {
+  // On GitHub Pages the site lives under /my-ai-stack/, and 404.html is served at any depth.
+  await page.route(/127\.0\.0\.1:4173\/my-ai-stack\//, (route) => route.continue({ url: route.request().url().replace("/my-ai-stack/", "/") }));
+  await page.goto("/404.html");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+  expect(await page.evaluate(() => getComputedStyle(document.body).margin)).toBe("0px");
+  await noSeriousA11yIssues(page);
+  await page.getByRole("link", { name: "Go to My AI Stack" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your AI stack, one link.");
+});
