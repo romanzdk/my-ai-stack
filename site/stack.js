@@ -14,7 +14,9 @@ export function parseMonth(v) {
   return out && isMonth(out) ? out : null;
 }
 // Cut by characters, not UTF-16 units, so emoji are never split.
-const str = (s, max) => (typeof s === "string" ? Array.from(s).slice(0, max).join("") : "");
+// Bidi controls go: they can make "evil.example" read like another domain.
+const str = (s, max) =>
+  typeof s === "string" ? Array.from(s.replace(/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")).slice(0, max).join("") : "";
 
 export const isStack = (raw) => !!raw && typeof raw === "object" && !Array.isArray(raw);
 

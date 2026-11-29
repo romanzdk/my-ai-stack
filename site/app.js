@@ -61,26 +61,48 @@ addEventListener("pagehide", () => { if (saveTimer) persist(true); });
 
 // ---------- view ----------
 
-function card(e) {
-  const t = info(e);
-  const meta = [USAGE[e.u], e.f && e.e ? `${monthLabel(e.f)} – ${monthLabel(e.e)}` : e.f ? `since ${monthLabel(e.f)}` : e.e && `until ${monthLabel(e.e)}`]
-    .filter(Boolean).join(" · ");
-  return h("li", { className: "card" + (e.e ? " past" : "") },
-    logo(t),
-    h("div", { className: "card-body" },
-      h("div", { className: "card-title" },
-        t.domain ? h("a", { href: `https://${t.domain}`, target: "_blank", rel: "noopener noreferrer nofollow" }, t.name) : t.name,
-        stars(e.r)),
-      !e.i && t.domain && h("div", { className: "muted domain" }, t.domain),
-      meta && h("div", { className: "muted" }, meta),
-      e.m && h("p", { className: "note" }, e.m)));
+// Most used first; dropped tools last but still in their category.
+const ORDER = ["d", "r", "b", "t", undefined];
+const rank = (e) => (e.e ? ORDER.length : ORDER.indexOf(e.u));
+
+function icon(cat) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg"), use = document.createElementNS(NS, "use");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", `icons.svg#${cat}`);
+  svg.append(use);
+  return svg;
 }
 
-function grouped(entries) {
-  return Object.keys(CATEGORIES).map((c) => {
-    const list = entries.filter((e) => info(e).cat === c);
-    return list.length ? h("section", { className: "cat" }, h("h3", {}, CATEGORIES[c]), h("ul", { className: "cards" }, list.map(card))) : null;
-  });
+let pops = 0;
+// Browsers without the popover API ignore the attribute and show the details under the tile.
+function tile(e) {
+  const t = info(e), id = `tool-${++pops}`;
+  const usage = e.e ? "Dropped" : USAGE[e.u];
+  const when = e.f && e.e ? `${monthLabel(e.f)} – ${monthLabel(e.e)}` : e.f ? `since ${monthLabel(e.f)}` : e.e && `until ${monthLabel(e.e)}`;
+  const meta = [e.e && USAGE[e.u] ? `Dropped (was ${USAGE[e.u].toLowerCase()})` : usage, when].filter(Boolean).join(" · ");
+  const pop = h("div", { className: "pop", id, popover: "auto", role: "dialog", "aria-labelledby": id + "-name" },
+    h("div", { className: "pop-head" }, logo(t, 48),
+      h("div", {},
+        h("strong", { id: id + "-name" }, t.domain ? h("a", { href: `https://${t.domain}`, target: "_blank", rel: "noopener noreferrer nofollow" }, t.name) : t.name),
+        h("div", { className: "muted" }, CATEGORIES[t.cat]),
+        !e.i && t.domain && h("div", { className: "muted domain" }, t.domain))),
+    stars(e.r),
+    meta && h("p", { className: "muted" }, meta),
+    e.m && h("p", { className: "note" }, e.m));
+  const btn = h("button", {
+    className: "tile" + (e.e ? " gone" : e.u ? " u-" + e.u : ""), "data-focus": "tile:" + key(e),
+    "aria-haspopup": "dialog",
+    "aria-describedby": e.m ? id + "-hint" : null,
+  },
+    logo(t, 48), h("span", { className: "tile-name" }, t.name), " ",
+    !e.i && t.domain && h("span", { className: "domain" }, t.domain), " ",
+    usage && h("span", { className: "usage" }, usage),
+    e.m && h("span", { className: "dot", "aria-hidden": "true" }),
+    e.m && h("span", { id: id + "-hint", hidden: true }, "Has a note"));
+  btn.popoverTargetElement = pop;
+  return h("li", {}, btn, pop);
 }
 
 function timeline(entries) {
@@ -100,16 +122,21 @@ function timeline(entries) {
 const heading = (text) => h("h1", { tabIndex: -1, "data-focus": "h1" }, text);
 
 function viewStack() {
-  const current = stack.t.filter((e) => !e.e);
-  const past = stack.t.filter((e) => e.e);
+  const inUse = stack.t.filter((e) => !e.e).length, dropped = stack.t.length - inUse;
+  const bands = Object.keys(CATEGORIES)
+    .map((c) => [c, stack.t.filter((e) => info(e).cat === c).sort((a, b) => rank(a) - rank(b))])
+    .filter(([, list]) => list.length);
   return h("div", {},
     h("header", { className: "profile" },
       heading(stack.n ? `${stack.n}'s AI stack` : "An AI stack"),
       stack.b && h("p", { className: "bio" }, stack.b),
-      h("p", { className: "muted" }, `${current.length} ${current.length === 1 ? "tool" : "tools"} in use` + (stack.s ? ` · updated ${stack.s}` : ""))),
+      h("p", { className: "muted" },
+        [`${inUse} ${inUse === 1 ? "tool" : "tools"} in use`, dropped && `${dropped} dropped`, stack.s && `updated ${stack.s}`].filter(Boolean).join(" · "))),
     !stack.t.length && h("p", { className: "empty" }, "No tools yet."),
-    current.length ? h("section", {}, h("h2", {}, "Using now"), grouped(current)) : null,
-    past.length ? h("section", {}, h("h2", {}, "Used before"), grouped(past)) : null,
+    bands.map(([c, list]) => h("section", { className: `band c-${c}` },
+      h("h2", { className: "band-label" }, icon(c), CATEGORIES[c],
+        " ", list.some((e) => !e.e) && h("span", { className: "count" }, `${list.filter((e) => !e.e).length} in use`)),
+      h("ul", { className: "tiles" }, list.map(tile)))),
     timeline(stack.t));
 }
 
