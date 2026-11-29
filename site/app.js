@@ -170,6 +170,7 @@ function picker() {
   fill();
   return h("section", { id: "picker" },
     h("h2", {}, "1. Pick your tools"),
+    stack.t.length > 0 && h("button", { className: "skip", onclick: () => app.querySelector('[data-focus="rate"]')?.focus() }, "Skip to rating ", h("span", { "aria-hidden": "true" }, "↓")),
     h("input", {
       type: "search", placeholder: "Search tools…", value: filter.q, "aria-label": "Search tools", "data-focus": "search",
       oninput: (ev) => { filter.q = ev.target.value; fill(); },
