@@ -1,5 +1,5 @@
 name: Add a tool
-description: Suggest an AI tool for the catalog.
+description: Suggest an AI tool for the catalog. Once the maintainer approves it, it is added to the site automatically.
 title: "Add tool: "
 labels: [tool]
 body:
@@ -14,7 +14,7 @@ body:
     id: website
     attributes:
       label: Website
-      description: The official domain. The logo is taken from it.
+      description: The official site. The logo is taken from it, and the tool's name links to it.
       placeholder: https://napkin.ai
     validations:
       required: true
@@ -25,6 +25,7 @@ body:
       options:
         - Assistants
         - Coding
+        - Skills & plugins
         - Agents
         - Frameworks & SDKs
         - Observability & evals
@@ -36,3 +37,8 @@ body:
         - Writing & productivity
     validations:
       required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why should it be in the catalog?
+      description: Optional. What it does, or a link that shows people use it.

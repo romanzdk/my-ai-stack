@@ -1,0 +1,71 @@
+name: Add tool from issue
+
+# An "Add a tool" issue becomes a catalog line once the repo owner approves it
+# (label "approved"), or straight away when the owner filed it.
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: add-tool
+  cancel-in-progress: false
+
+jobs:
+  add:
+    if: >-
+      github.event.issue.state == 'open' &&
+      contains(github.event.issue.labels.*.name, 'tool') &&
+      ((github.event.action == 'labeled' && github.event.label.name == 'approved' && github.event.sender.login == github.repository_owner) ||
+       (github.event.action == 'opened' && github.event.issue.user.login == github.repository_owner))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - id: add
+        run: node scripts/add-tool.js
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+      - run: npm test
+      - name: Commit to main
+        env:
+          ID: ${{ steps.add.outputs.id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Add ${ID} to the catalog (closes #${ISSUE})"
+          git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
+      # Pushes made with GITHUB_TOKEN don't start other workflows; a dispatch does.
+      - name: Test and deploy
+        run: gh workflow run ci.yml --ref main
+      - name: Tell the submitter
+        env:
+          ID: ${{ steps.add.outputs.id }}
+          RUNS: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/ci.yml
+        run: |
+          gh issue comment "$ISSUE" --body "Added to the catalog as \`${ID}\`. It goes live when the tests and deploy finish: ${RUNS}"
+          gh issue close "$ISSUE" --reason completed || true
+      - name: Report the problem
+        if: failure()
+        env:
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          { echo "This tool could not be added automatically:"; echo; cat add-tool-error.txt 2>/dev/null || echo "A check failed, see ${RUN}"; echo; echo "Edit the issue and add the \`approved\` label again to retry."; } > comment.md
+          gh issue comment "$ISSUE" --body-file comment.md
+          gh issue edit "$ISSUE" --remove-label approved || true
