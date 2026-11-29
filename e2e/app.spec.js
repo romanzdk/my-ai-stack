@@ -377,12 +377,21 @@ test("stars, chips and remove are big enough to tap (44 px)", async ({ page }) =
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.width).toBeGreaterThanOrEqual(44);
   }
-  for (const width of [360, 412, 540]) {
-    await page.setViewportSize({ width, height: 740 });
-    const star = await page.getByRole("button", { name: "5 of 5" }).boundingBox();
-    const remove = await page.getByRole("button", { name: "Remove Cursor" }).boundingBox();
-    expect(remove.y, `✕ on the stars' line at ${width} px`).toBe(star.y);
-    expect(remove.x + remove.width).toBeLessThanOrEqual(width);
+  const long = "A very long custom tool name that wraps";
+  await page.getByText("Missing a tool? Add your own").click();
+  await page.getByRole("textbox", { name: "Tool name" }).fill(long);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  for (const name of ["Cursor", long]) {
+    for (const width of [320, 360, 412, 540]) {
+      await page.setViewportSize({ width, height: 740 });
+      const rating = page.getByRole("group", { name: `${name}: rating` });
+      const first = await rating.getByRole("button", { name: "1 of 5" }).boundingBox();
+      const last = await rating.getByRole("button", { name: "5 of 5" }).boundingBox();
+      const remove = await page.getByRole("button", { name: `Remove ${name}` }).boundingBox();
+      expect(last.y, `stars on one line at ${width} px`).toBeCloseTo(first.y, 0);
+      expect(remove.x + remove.width, `✕ inside the screen at ${width} px`).toBeLessThanOrEqual(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
   }
 });
 
@@ -390,11 +399,14 @@ test("on a phone, skip to rating jumps past the tool list; on desktop it is hidd
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await page.getByRole("button", { name: "Start my stack" }).click();
+  await expect(page.getByRole("button", { name: "Skip to rating" })).toHaveCount(0);
   await page.getByRole("button", { name: "Cursor", exact: true }).click();
   await page.getByRole("button", { name: "Skip to rating" }).click();
   const rate = page.getByRole("heading", { name: /^2\. Rate and comment/ });
   await expect(rate).toBeFocused();
   await expect(rate).toBeInViewport();
+  const toolbar = await page.locator(".toolbar").boundingBox();
+  expect((await rate.boundingBox()).y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
   await expect(page).toHaveURL(/#s=[\w-]+$/);
   await page.setViewportSize({ width: 1024, height: 740 });
   await expect(page.getByRole("button", { name: "Skip to rating" })).toBeHidden();
