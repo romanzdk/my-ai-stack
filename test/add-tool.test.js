@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { CATEGORIES } from "../site/tools.js";
-import { parseForm, toEntry, entryLine, insertEntry, previewComment, previewLine, MARKER } from "../scripts/add-tool.js";
+import { parseForm, toEntry, entryLine, insertEntry, previewComment, previewLine, checkApproval, MARKER } from "../scripts/add-tool.js";
 
 const WHY = "Why should it be in the catalog?";
 const body = (name, site, cat, why = "_No response_") => `### Tool name\n\n${name}\n\n### Website\n\n${site}\n\n### Category\n\n${cat}\n\n### ${WHY}\n\n${why}`;
@@ -83,6 +83,16 @@ test("the preview comment shows the exact line, and approval only accepts that l
   assert.match(err, /already/);
   assert.equal(previewLine(err), null);
   assert.equal(previewLine(null), null);
+});
+
+test("approval only covers a preview that existed when the label was added", () => {
+  const line = entryLine({ id: "jasper", name: "Jasper", domain: "jasper.ai", cat: "image" });
+  const preview = previewComment(body("Jasper", "jasper.ai", "Image"), TOOLS);
+  assert.doesNotThrow(() => checkApproval(line, preview, "2026-11-29T10:00:00Z", "2026-11-29T10:05:00Z"));
+  assert.doesNotThrow(() => checkApproval(line, preview, "2026-11-29T10:05:00Z", "2026-11-29T10:05:00Z"));
+  assert.throws(() => checkApproval(line, preview, "2026-11-29T10:06:00Z", "2026-11-29T10:05:00Z"), /after/i);
+  assert.throws(() => checkApproval(line.replace("Jasper", "Evil"), preview, "2026-11-29T10:00:00Z", "2026-11-29T10:05:00Z"), /changed/i);
+  assert.throws(() => checkApproval(line, "", "", "2026-11-29T10:05:00Z"), /preview/i);
 });
 
 test("the issue form offers exactly the catalog categories", async () => {

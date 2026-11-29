@@ -1,7 +1,8 @@
 // Turns an "Add a tool" issue form into a line in site/tools.js. Used by .github/workflows/add-tool.yml.
 // The issue body is untrusted: every value is validated here and written JSON-encoded.
 //   node scripts/add-tool.js preview  ISSUE_BODY -> comment.md (the exact line, or why it can't be added)
-//   node scripts/add-tool.js add      ISSUE_BODY + PREVIEW (latest preview comment) -> edits site/tools.js
+//   node scripts/add-tool.js add      ISSUE_BODY + PREVIEW, PREVIEW_AT (the preview comment and when it last changed)
+//                                     + APPROVED_AT (when the label was added) -> edits site/tools.js
 import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { TOOLS, CATEGORIES } from "../site/tools.js";
@@ -68,13 +69,20 @@ export function insertEntry(src, entry) {
 export function previewComment(body, tools) {
   try {
     const line = entryLine(toEntry(parseForm(body), tools));
-    return `${MARKER}\nThis is the line that will be added to the catalog:\n\n\`\`\`js\n${line}\n\`\`\`\n\nThe maintainer adds the \`approved\` label to publish exactly this. Editing the issue updates this preview.`;
+    return `${MARKER}\nThis is the line that will be added to the catalog:\n\n\`\`\`js\n${line}\n\`\`\`\n\nThe maintainer adds the \`approved\` label to publish exactly this. This comment updates when the issue is edited.`;
   } catch (err) {
-    return `${MARKER}\nThis can't be added yet: ${err.message}\n\nEdit the issue to fix it; this preview updates on save.`;
+    return `${MARKER}\nThis can't be added yet: ${err.message}\n\nEdit the issue to fix it; this comment updates when you save.`;
   }
 }
 
 export const previewLine = (comment) => comment?.match(/```js\n(\[.*\])\n```/)?.[1] ?? null;
+
+// The owner approves what the preview showed at label time; a body or preview changed later is not approved.
+export function checkApproval(line, preview, previewAt, approvedAt) {
+  if (!previewLine(preview)) throw new Error("There is no valid preview of this entry. Fix the issue, wait for the preview, then add `approved` again.");
+  if (!(previewAt <= approvedAt)) throw new Error("The preview was updated after the `approved` label was added. Check the preview and add `approved` again.");
+  if (line !== previewLine(preview)) throw new Error("The issue changed after the preview. Check the preview and add `approved` again.");
+}
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const mode = process.argv[2];
@@ -85,7 +93,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const file = new URL("../site/tools.js", import.meta.url);
     try {
       const entry = toEntry(parseForm(body), TOOLS);
-      if (entryLine(entry) !== previewLine(process.env.PREVIEW)) throw new Error("The issue changed after the last preview, or there is no preview. Check the newest preview comment and add `approved` again.");
+      checkApproval(entryLine(entry), process.env.PREVIEW, process.env.PREVIEW_AT || "", process.env.APPROVED_AT || "");
       writeFileSync(file, insertEntry(readFileSync(file, "utf8"), entry));
       if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `id=${entry.id}\n`);
       console.log(`Added ${entryLine(entry)}`);

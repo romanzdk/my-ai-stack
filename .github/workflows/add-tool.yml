@@ -13,7 +13,7 @@ jobs:
     if: >-
       github.event.issue.state == 'open' &&
       contains(github.event.issue.labels.*.name, 'tool') &&
-      (github.event.action == 'opened' || github.event.action == 'edited')
+      (github.event.action == 'opened' || (github.event.action == 'edited' && github.event.changes.body))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -32,7 +32,13 @@ jobs:
       - run: node scripts/add-tool.js preview
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
-      - run: gh issue comment "$ISSUE" --body-file comment.md
+      # One preview comment per issue, edited in place, so the newest preview is always the only one.
+      - name: Post or update the preview comment
+        run: |
+          id=$(gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- add-tool-preview -->"))) | .id' | tail -n 1)
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$GH_REPO/issues/comments/$id" -F body=@comment.md > /dev/null
+          else gh issue comment "$ISSUE" --body-file comment.md; fi
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -64,16 +70,25 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      # The issue as it is now (not as it was when the label event fired) and the newest bot preview of it.
-      - name: Read the issue and its latest preview
+      # The issue as it is now, its preview comment and when that last changed, and when "approved" was added.
+      - name: Read the issue, its preview and the approval time
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh issue view "$ISSUE" --json body --jq .body > body.txt
-          gh api "repos/$GH_REPO/issues/$ISSUE/comments?per_page=100" \
-            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- add-tool-preview -->")))] | last | .body // ""' > preview.txt
+          id=$(gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- add-tool-preview -->"))) | .id' | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api "repos/$GH_REPO/issues/comments/$id" --jq .body > preview.txt
+            gh api "repos/$GH_REPO/issues/comments/$id" --jq .updated_at > preview_at.txt
+          else : > preview.txt; : > preview_at.txt; fi
+          gh api "repos/$GH_REPO/issues/$ISSUE/events" --paginate \
+            --jq '.[] | select(.event == "labeled" and .label.name == "approved") | .created_at' | tail -n 1 > approved_at.txt
       - id: add
-        run: ISSUE_BODY="$(cat body.txt)" PREVIEW="$(cat preview.txt)" node scripts/add-tool.js add
+        run: >-
+          ISSUE_BODY="$(cat body.txt)" PREVIEW="$(cat preview.txt)"
+          PREVIEW_AT="$(cat preview_at.txt)" APPROVED_AT="$(cat approved_at.txt)"
+          node scripts/add-tool.js add
       # Unit tests only: they need no npm packages, so no third-party code runs in this job.
       - run: node --test "test/*.test.js"
       - name: Commit and push to main
