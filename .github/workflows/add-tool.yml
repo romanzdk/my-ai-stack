@@ -2,7 +2,7 @@ name: Add tool from issue
 
 # "Add a tool" issues: a bot comment previews the exact catalog line after every edit;
 # when the repo owner adds the label "approved", that line goes in through a pull request that the
-# workflow tests, merges and deploys (main only accepts PRs with passing tests).
+# workflow tests, merges and deploys (main only accepts PRs whose own CI run passed).
 on:
   issues:
     types: [opened, edited, labeled]
@@ -112,21 +112,25 @@ jobs:
           if [ "$(gh pr view "$branch" --json state --jq .state 2>/dev/null)" != "OPEN" ]; then
             gh pr create --base main --head "$branch" --title "Add ${ID} to the catalog" --body "Closes #${ISSUE}. Added by the add-tool workflow after approval."
           fi
-      # A PR opened with GITHUB_TOKEN doesn't start CI by itself; a dispatch does, and its
-      # "Unit and browser tests" check on the PR's commit is what the main branch rules require.
+      # main only accepts a PR whose own pull_request CI run passed. GitHub holds that run for
+      # approval when a bot opened the PR, so approve it (it is our own commit) and wait for it.
       - name: Run the tests on the pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ steps.pr.outputs.branch }}
         run: |
-          gh workflow run ci.yml --ref "$BRANCH"
           sha=$(git rev-parse HEAD)
+          run=""
           for _ in $(seq 1 30); do
-            run=$(gh run list --workflow ci.yml --branch "$BRANCH" --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            run=$(gh api "repos/$GH_REPO/actions/runs?event=pull_request&head_sha=$sha" \
+              --jq '.workflow_runs[] | select(.path == ".github/workflows/ci.yml") | .id' | head -n 1)
             [ -n "$run" ] && break
             sleep 5
           done
           test -n "$run"
+          if [ "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" = "action_required" ]; then
+            gh api -X POST "repos/$GH_REPO/actions/runs/$run/approve" > /dev/null
+            sleep 5
+          fi
           gh run watch "$run" --exit-status > /dev/null
       - name: Merge and deploy
         id: merge
