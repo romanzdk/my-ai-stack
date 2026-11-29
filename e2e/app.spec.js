@@ -27,7 +27,12 @@ async function noSeriousA11yIssues(page) {
 test("landing explains the idea and starts a stack", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your AI stack, one link.");
+  for (const step of ["Pick your tools", "Rate and note", "Share one link"])
+    await expect(page.getByRole("heading", { name: step })).toBeVisible();
   await noSeriousA11yIssues(page);
+  await page.getByRole("link", { name: /Alex's example stack/ }).click();
+  await expect(page.getByRole("heading", { name: "Alex's AI stack" })).toBeVisible();
+  await page.goto("/");
   await page.getByRole("button", { name: "Start my stack" }).click();
   await expect(page.getByRole("heading", { name: "Edit your stack" })).toBeVisible();
 });

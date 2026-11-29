@@ -301,7 +301,25 @@ function landing() {
     h("div", { className: "actions" },
       h("button", { className: "primary", onclick: () => { stack = clean({}); editing = true; render("name"); } }, "Start my stack"),
       own && h("a", { className: "button", href: own }, "Continue my last stack"),
-      h("a", { className: "button", href: "#example" }, "See an example")));
+      h("a", { className: "button", href: "#example" }, "See an example")),
+    preview(),
+    h("ol", { className: "steps" },
+      step("Pick your tools", `${Object.keys(TOOLS).length} AI tools to choose from, or add your own.`),
+      step("Rate and note", "Stars, a note, and when you started or stopped using it."),
+      step("Share one link", "No sign-up. The link holds your stack – nothing is stored on a server.")));
+}
+
+const step = (title, text) => h("li", {}, h("h2", {}, title), h("p", { className: "muted" }, text));
+
+function preview() {
+  const ex = clean(EXAMPLE);
+  return h("a", { className: "preview", href: "#example" },
+    h("ul", { className: "tiles", "aria-hidden": "true" }, ex.t.map((e) => {
+      const t = info(e);
+      return h("li", {}, h("span", { className: "tile" + (e.e ? " gone" : e.u ? " u-" + e.u : "") },
+        logo(t, 48), h("span", { className: "tile-name" }, t.name), h("span", { className: "usage" }, e.e ? "Dropped" : USAGE[e.u])));
+    })),
+    h("p", { className: "muted" }, `${ex.n}'s example stack, backend developer · See the full stack →`));
 }
 
 const EXAMPLE = {
