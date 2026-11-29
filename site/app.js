@@ -76,10 +76,12 @@ function icon(cat) {
 }
 
 let pops = 0;
+const usageLabel = (e) => (e.e ? "Dropped" : USAGE[e.u]);
+const tileClass = (e) => "tile" + (e.e ? " gone" : e.u ? " u-" + e.u : "");
 // Browsers without the popover API ignore the attribute and show the details under the tile.
 function tile(e) {
   const t = info(e), id = `tool-${++pops}`;
-  const usage = e.e ? "Dropped" : USAGE[e.u];
+  const usage = usageLabel(e);
   const when = e.f && e.e ? `${monthLabel(e.f)} – ${monthLabel(e.e)}` : e.f ? `since ${monthLabel(e.f)}` : e.e && `until ${monthLabel(e.e)}`;
   const meta = [e.e && USAGE[e.u] ? `Dropped (was ${USAGE[e.u].toLowerCase()})` : usage, when].filter(Boolean).join(" · ");
   const pop = h("div", { className: "pop", id, popover: "auto", role: "dialog", "aria-labelledby": id + "-name" },
@@ -92,7 +94,7 @@ function tile(e) {
     meta && h("p", { className: "muted" }, meta),
     e.m && h("p", { className: "note" }, e.m));
   const btn = h("button", {
-    className: "tile" + (e.e ? " gone" : e.u ? " u-" + e.u : ""), "data-focus": "tile:" + key(e),
+    className: tileClass(e), "data-focus": "tile:" + key(e),
     "aria-haspopup": "dialog",
     "aria-describedby": e.m ? id + "-hint" : null,
   },
@@ -300,10 +302,10 @@ function landing() {
     h("p", { className: "lead" }, "Click together the AI tools you use, rate them, add a note. You get a link to share. No sign-up: the link itself holds your stack."),
     h("div", { className: "actions" },
       h("button", { className: "primary", onclick: () => { stack = clean({}); editing = true; render("name"); } }, "Start my stack"),
-      own && h("a", { className: "button", href: own }, "Continue my last stack"),
-      h("a", { className: "button", href: "#example" }, "See an example")),
+      own && h("a", { className: "button", href: own }, "Continue my last stack")),
     preview(),
-    h("ol", { className: "steps" },
+    // Safari drops list semantics when list-style is none.
+    h("ol", { className: "steps", role: "list" },
       step("Pick your tools", `${Object.keys(TOOLS).length} AI tools to choose from, or add your own.`),
       step("Rate and note", "Stars, a note, and when you started or stopped using it."),
       step("Share one link", "No sign-up. The link holds your stack – nothing is stored on a server.")));
@@ -316,10 +318,10 @@ function preview() {
   return h("a", { className: "preview", href: "#example" },
     h("ul", { className: "tiles", "aria-hidden": "true" }, ex.t.map((e) => {
       const t = info(e);
-      return h("li", {}, h("span", { className: "tile" + (e.e ? " gone" : e.u ? " u-" + e.u : "") },
-        logo(t, 48), h("span", { className: "tile-name" }, t.name), h("span", { className: "usage" }, e.e ? "Dropped" : USAGE[e.u])));
+      return h("li", {}, h("span", { className: tileClass(e) },
+        logo(t, 48), h("span", { className: "tile-name" }, t.name), h("span", { className: "usage" }, usageLabel(e))));
     })),
-    h("p", { className: "muted" }, `${ex.n}'s example stack, backend developer · See the full stack →`));
+    h("p", { className: "muted" }, `${ex.n} · ${ex.b} · See the full stack`, h("span", { "aria-hidden": "true" }, " →")));
 }
 
 const EXAMPLE = {

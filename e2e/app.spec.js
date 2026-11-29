@@ -29,8 +29,10 @@ test("landing explains the idea and starts a stack", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your AI stack, one link.");
   for (const step of ["Pick your tools", "Rate and note", "Share one link"])
     await expect(page.getByRole("heading", { name: step })).toBeVisible();
+  await expect(page.locator("ol.steps")).toHaveAttribute("role", "list");
   await noSeriousA11yIssues(page);
-  await page.getByRole("link", { name: /Alex's example stack/ }).click();
+  await expect(page.locator('a[href="#example"]')).toHaveCount(1);
+  await page.getByRole("link", { name: "Alex · Example stack – backend developer · See the full stack" }).click();
   await expect(page.getByRole("heading", { name: "Alex's AI stack" })).toBeVisible();
   await page.goto("/");
   await page.getByRole("button", { name: "Start my stack" }).click();
