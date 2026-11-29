@@ -318,6 +318,7 @@ const RAW = [
   ["fabric", "Fabric", "danielmiessler.com", "productivity"],
   ["meetily", "Meetily", "meetily.ai", "productivity"],
   ["jasper", "Jasper", "jasper.ai", "productivity"],
+  ["beautiful-ai", "Beautiful.ai", "beautiful.ai", "productivity"],
 ];
 
 export const TOOLS = Object.fromEntries(
