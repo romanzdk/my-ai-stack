@@ -4,6 +4,10 @@ Thanks for helping! Small pull requests are welcome.
 
 ## Add a tool
 
+The easiest way: [fill in the "Add a tool" form](https://github.com/romanzdk/my-ai-stack/issues/new?template=tool.yml). Once the maintainer approves it (label `approved`), a workflow adds the tool to the catalog and deploys the site. If something is wrong with the entry, the workflow says what in the issue.
+
+Or by hand:
+
 1. Add one line to [`site/tools.js`](site/tools.js), in the right category:
 
    ```js
