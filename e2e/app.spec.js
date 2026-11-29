@@ -331,6 +331,9 @@ test("category wall: real categories with icons, most used first, dropped stays 
   await expect(page.getByRole("button", { name: "Claude Code Daily driver", exact: true })).toHaveAccessibleDescription("Has a note");
   await expect(page.getByText("3 tools in use · 1 dropped")).toBeVisible();
   await expect(page.locator(".timeline li")).toHaveCount(2);
+  await expect(page.getByRole("heading", { name: "Coding 2 in use" })).toBeVisible();
+  await page.getByRole("button", { name: /^Cursor/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("Dropped · was Daily driver · Jan 2024 – Jan 2025");
 });
 
 test("tile opens a dialog with the details; Esc closes it and focus returns", async ({ page }) => {

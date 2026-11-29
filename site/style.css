@@ -123,3 +123,8 @@ main:has(.band) { max-width: 1040px; }
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); padding: 10px; }
   .tiles li { width: auto; min-width: 0; }
 }
+@supports not selector(:popover-open) {
+  .tiles li:has(.pop) { width: 100%; grid-column: 1 / -1; }
+  .tile { height: auto; }
+  .pop { width: auto; margin-top: 6px; box-shadow: none; }
+}

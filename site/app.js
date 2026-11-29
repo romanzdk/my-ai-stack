@@ -81,7 +81,7 @@ function tile(e) {
   const t = info(e), id = `tool-${++pops}`;
   const usage = e.e ? "Dropped" : USAGE[e.u];
   const when = e.f && e.e ? `${monthLabel(e.f)} – ${monthLabel(e.e)}` : e.f ? `since ${monthLabel(e.f)}` : e.e && `until ${monthLabel(e.e)}`;
-  const meta = [usage, when].filter(Boolean).join(" · ");
+  const meta = [usage, e.e && USAGE[e.u] && "was " + USAGE[e.u], when].filter(Boolean).join(" · ");
   const pop = h("div", { className: "pop", id, popover: "auto", role: "dialog", "aria-labelledby": id + "-name" },
     h("div", { className: "pop-head" }, logo(t, 48),
       h("div", {},
@@ -133,7 +133,7 @@ function viewStack() {
     !stack.t.length && h("p", { className: "empty" }, "No tools yet."),
     bands.map(([c, list]) => h("section", { className: `band c-${c}` },
       h("h2", { className: "band-label" }, icon(c), CATEGORIES[c],
-        h("span", { className: "count", "aria-hidden": "true" }, list.filter((e) => !e.e).length)),
+        h("span", { className: "count" }, list.filter((e) => !e.e).length, h("span", { className: "sr-only" }, " in use"))),
       h("ul", { className: "tiles" }, list.map(tile)))),
     timeline(stack.t));
 }
