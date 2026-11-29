@@ -47,8 +47,14 @@
 .pb-band { display: grid; grid-template-columns: 150px 1fr; margin-bottom: 8px; border-radius: 14px; overflow: hidden; background: var(--card); border: 1px solid var(--line); }
 .pb-label { margin: 0; padding: 16px; display: flex; flex-direction: column; justify-content: center; gap: 4px; font-size: 1.05rem; color: #111; }
 .pb-label span { font-size: .8rem; font-weight: 500; opacity: .7; }
-.pb-d .pb-label { background: #fbbf24; } .pb-r .pb-label { background: #a3e635; } .pb-b .pb-label { background: #67e8f9; }
-.pb-t .pb-label { background: #c4b5fd; } .pb-x .pb-label { background: #e5e7eb; } .pb-gone .pb-label { background: #4b5563; color: #f3f4f6; }
+.pb-c-assistants .pb-label { background: #fbbf24; } .pb-c-coding .pb-label { background: #a3e635; } .pb-c-agents .pb-label { background: #67e8f9; }
+.pb-c-frameworks .pb-label { background: #c4b5fd; } .pb-c-observability .pb-label { background: #f9a8d4; } .pb-c-automation .pb-label { background: #fdba74; }
+.pb-c-models .pb-label { background: #93c5fd; } .pb-c-image .pb-label { background: #fca5a5; } .pb-c-video .pb-label { background: #86efac; }
+.pb-c-audio .pb-label { background: #fde68a; } .pb-c-productivity .pb-label { background: #d8b4fe; } .pb-c-other .pb-label { background: #e5e7eb; }
+.pb-usage { font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.pb-u-d .pb-usage { color: #fbbf24; } .pb-u-r .pb-usage { color: #a3e635; } .pb-u-b .pb-usage { color: #67e8f9; }
+.pb-u-d { border-color: #fbbf2455; background: #fbbf240d; }
+.pb-tile.gone .pb-tile-name { text-decoration: line-through; color: var(--muted); }
 .pb-tiles { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
 .pb-tile { position: relative; width: 104px; display: grid; justify-items: center; gap: 6px; padding: 12px 6px 10px; border-radius: 12px; background: #ffffff08; border: 1px solid transparent; }
 .pb-tile:hover { border-color: var(--accent); background: #ffffff12; }

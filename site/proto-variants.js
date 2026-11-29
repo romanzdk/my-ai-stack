@@ -2,7 +2,7 @@
 import { CATEGORIES } from "./tools.js";
 import { USAGE, info } from "./stack.js";
 
-export const NAMES = { A: "Profile", B: "Tier wall", C: "Bento + journey" };
+export const NAMES = { A: "Profile", B: "Category wall", C: "Bento + journey" };
 const TIERS = ["d", "r", "b", "t"];
 
 const monthLabel = (m) =>
@@ -54,33 +54,35 @@ function A({ h, stack, logo, heading, stars }) {
     stack.s && h("p", { className: "pa-updated" }, `Updated ${new Date(stack.s).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" })}`));
 }
 
-// ---------- B: tier wall (logos first, tap for the note) ----------
+// ---------- B: logo wall by category (tap for the note) ----------
+const SHORT = { d: "Daily", r: "Real use", b: "A bit", t: "Tried" };
 function B({ h, stack, logo, heading, stars }) {
   const now = stack.t.filter((e) => !e.e), past = stack.t.filter((e) => e.e);
+  const rank = (e) => (e.e ? 9 : TIERS.includes(e.u) ? TIERS.indexOf(e.u) : 5);
   let n = 0;
   const tile = (e) => {
     const t = info(e), id = `pb-pop-${n++}`;
     const pop = h("div", { className: "pb-pop", id, popover: "auto" },
       h("div", { className: "pb-pop-head" }, logo(t, 48), h("div", {}, h("strong", {}, name(h, t)), h("div", { className: "muted" }, CATEGORIES[t.cat]))),
       stars(e.r),
-      h("p", { className: "muted" }, [USAGE[e.u], when(e)].filter(Boolean).join(" · ")),
+      h("p", { className: "muted" }, [e.e ? "Dropped" : USAGE[e.u], when(e)].filter(Boolean).join(" · ")),
       e.m ? h("p", {}, e.m) : h("p", { className: "muted" }, "No note."));
-    const btn = h("button", { className: "pb-tile" + (e.e ? " gone" : ""), "aria-label": `${t.name}: details` },
-      logo(t, 48), h("span", { className: "pb-tile-name" }, t.name), e.m && h("span", { className: "pb-dot", "aria-hidden": "true" }));
+    const btn = h("button", { className: "pb-tile" + (e.e ? " gone" : " pb-u-" + (e.u || "x")), "aria-label": `${t.name}: details` },
+      logo(t, 48), h("span", { className: "pb-tile-name" }, t.name),
+      h("span", { className: "pb-usage" }, e.e ? "Dropped" : SHORT[e.u] || ""),
+      e.m && h("span", { className: "pb-dot", "aria-hidden": "true" }));
     btn.popoverTargetElement = pop;
     return [btn, pop];
   };
-  const band = (key, label, list) =>
-    h("section", { className: `pb-band pb-${key}` },
-      h("h2", { className: "pb-label" }, label, h("span", {}, list.length)),
-      h("div", { className: "pb-tiles" }, list.flatMap(tile)));
+  const bands = Object.keys(CATEGORIES).map((c) => [c, stack.t.filter((e) => info(e).cat === c).sort((x, y) => rank(x) - rank(y))]).filter(([, l]) => l.length);
   return h("div", { className: "pb" },
     h("header", { className: "pb-head" },
       heading(title(stack)),
       stack.b && h("p", { className: "bio" }, stack.b),
-      h("p", { className: "muted" }, `${now.length} tools in use · tap a logo for the note`)),
-    ...byTier(now).map(([u, l]) => band(u || "x", USAGE[u] || "Other", l)),
-    past.length ? band("gone", "Dropped", past) : null);
+      h("p", { className: "muted" }, `${now.length} tools in use` + (past.length ? ` · ${past.length} dropped` : "") + " · tap a logo for the note")),
+    ...bands.map(([c, list]) => h("section", { className: `pb-band pb-c-${c}` },
+      h("h2", { className: "pb-label" }, CATEGORIES[c], h("span", {}, list.filter((e) => !e.e).length)),
+      h("div", { className: "pb-tiles" }, list.flatMap(tile)))));
 }
 
 // ---------- C: bento dashboard + journey (history first) ----------
