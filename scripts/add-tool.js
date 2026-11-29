@@ -1,64 +1,101 @@
 // Turns an "Add a tool" issue form into a line in site/tools.js. Used by .github/workflows/add-tool.yml.
 // The issue body is untrusted: every value is validated here and written JSON-encoded.
+//   node scripts/add-tool.js preview  ISSUE_BODY -> comment.md (the exact line, or why it can't be added)
+//   node scripts/add-tool.js add      ISSUE_BODY + PREVIEW (latest preview comment) -> edits site/tools.js
 import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CATEGORIES } from "../site/tools.js";
+import { TOOLS, CATEGORIES } from "../site/tools.js";
 import { isDomain } from "../site/stack.js";
 
+export const MARKER = "<!-- add-tool-preview -->";
+const FIELDS = ["Tool name", "Website", "Category", "Why should it be in the catalog?"];
+
 export function parseForm(body) {
+  const text = body.replace(/\r\n/g, "\n");
+  // GitHub hides HTML comments, so a heading inside one would change the entry without the approver seeing it.
+  if (text.includes("<!--")) throw new Error("The issue contains a hidden HTML comment. Remove it and save the issue again.");
   const fields = {};
-  for (const part of body.replace(/\r\n/g, "\n").split(/^### /m).slice(1)) {
+  for (const part of text.split(/^### /m).slice(1)) {
     const [label, ...rest] = part.split("\n");
-    fields[label.trim()] = rest.join("\n").trim();
+    const key = label.trim();
+    if (!FIELDS.includes(key) || key in fields) throw new Error(`Unexpected or repeated heading \`### ${key.replace(/`/g, "")}\` – use the form's fields only, once each.`);
+    fields[key] = rest.join("\n").trim();
   }
   return fields;
 }
 
-const BAD_NAME = /[\u0000-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩<>"`\\]/;
-const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+// Latin letters (with accents), digits and a few punctuation marks: no look-alike scripts, no hidden characters, no @ or links.
+const NAME_OK = /^[\p{Script=Latin}0-9 .,;:'()&+!?#/_-]+$/u;
+const DOMAIN_OK = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
+const ascii = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const norm = (s) => ascii(s).replace(/[^a-z0-9]/g, "");
 
-export function toEntry(fields, src) {
-  const name = (fields["Tool name"] || "").trim();
-  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  if (!name || name.length > 40 || BAD_NAME.test(name) || !id) throw new Error("The tool name must be 1–40 characters, without < > \" ` or \\.");
+export function toEntry(fields, tools) {
+  const name = (fields["Tool name"] || "").normalize("NFKC").trim();
+  if (!name || name.length > 40 || !NAME_OK.test(name)) throw new Error("The tool name must be 1–40 characters: Latin letters, digits, spaces and . , ; : ' ( ) & + ! ? # / _ -");
+  const id = ascii(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (!id) throw new Error("The tool name needs at least one letter or digit A–Z / 0–9.");
 
-  let domain;
+  let url;
   try {
     const raw = (fields.Website || "").trim();
-    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : "https://" + raw);
-    if (url.protocol === "https:" || url.protocol === "http:") domain = url.hostname.toLowerCase().replace(/^www\./, "");
+    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : "https://" + raw);
   } catch {}
-  if (!isDomain(domain) || !domain.includes(".") || /^[\d.]+$/.test(domain)) throw new Error("The website must be a public domain like example.com.");
+  const domain = url?.hostname.toLowerCase().replace(/^www\./, "");
+  if (!url || !["https:", "http:"].includes(url.protocol) || url.username || url.password || url.port || !isDomain(domain) || !DOMAIN_OK.test(domain)) {
+    throw new Error("The website must be a public domain like example.com (no login, port or IP address).");
+  }
+  if (url.pathname !== "/" || url.search || url.hash) throw new Error("Use the tool's own homepage, like example.com. The site links to the domain's homepage, so a page on a shared site (github.com/…) would point to the wrong place.");
 
   const cat = Object.keys(CATEGORIES).find((k) => k !== "other" && CATEGORIES[k] === (fields.Category || "").trim());
   if (!cat) throw new Error("Pick a category from the list in the form.");
 
-  for (const [, oldId, oldName] of src.matchAll(/^\s*\["([^"]+)", "((?:[^"\\]|\\.)*)"/gm)) {
-    if (oldId === id || norm(JSON.parse(`"${oldName}"`)) === norm(name)) throw new Error(`${name} is already in the catalog (id "${oldId}").`);
-  }
+  const dup = Object.values(tools).find((t) => t.id === id || norm(t.name) === norm(name));
+  if (dup) throw new Error(`\`${name}\` is already in the catalog as \`${dup.name}\` (${dup.domain}).`);
   return { id, name, domain, cat };
 }
 
-export function insertEntry(src, { id, name, domain, cat }) {
+export const entryLine = ({ id, name, domain, cat }) => `[${[id, name, domain, cat].map((v) => JSON.stringify(v)).join(", ")}]`;
+
+export function insertEntry(src, entry) {
   const lines = src.split("\n");
-  const last = lines.findLastIndex((l) => l.trimEnd().endsWith(`, ${JSON.stringify(cat)}],`));
-  if (last < 0) throw new Error(`No category ${cat} in the catalog.`);
-  lines.splice(last + 1, 0, `  [${[id, name, domain, cat].map((v) => JSON.stringify(v)).join(", ")}],`);
+  const last = lines.findLastIndex((l) => l.trimEnd().endsWith(`, ${JSON.stringify(entry.cat)}],`));
+  if (last < 0) throw new Error(`No category ${entry.cat} in the catalog.`);
+  lines.splice(last + 1, 0, `  ${entryLine(entry)},`);
   return lines.join("\n");
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const file = new URL("../site/tools.js", import.meta.url);
-  const out = (k, v) => process.env.GITHUB_OUTPUT && appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`);
+export function previewComment(body, tools) {
   try {
-    const src = readFileSync(file, "utf8");
-    const entry = toEntry(parseForm(process.env.ISSUE_BODY || ""), src);
-    writeFileSync(file, insertEntry(src, entry));
-    out("id", entry.id);
-    console.log(`Added ${entry.id} (${entry.domain}, ${entry.cat})`);
+    const line = entryLine(toEntry(parseForm(body), tools));
+    return `${MARKER}\nThis is the line that will be added to the catalog:\n\n\`\`\`js\n${line}\n\`\`\`\n\nThe maintainer adds the \`approved\` label to publish exactly this. Editing the issue updates this preview.`;
   } catch (err) {
-    writeFileSync("add-tool-error.txt", err.message + "\n");
-    console.error(err.message);
-    process.exit(1);
+    return `${MARKER}\nThis can't be added yet: ${err.message}\n\nEdit the issue to fix it; this preview updates on save.`;
+  }
+}
+
+export const previewLine = (comment) => comment?.match(/```js\n(\[.*\])\n```/)?.[1] ?? null;
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const mode = process.argv[2];
+  const body = process.env.ISSUE_BODY || "";
+  if (mode === "preview") {
+    writeFileSync("comment.md", previewComment(body, TOOLS) + "\n");
+  } else if (mode === "add") {
+    const file = new URL("../site/tools.js", import.meta.url);
+    try {
+      const entry = toEntry(parseForm(body), TOOLS);
+      if (entryLine(entry) !== previewLine(process.env.PREVIEW)) throw new Error("The issue changed after the last preview, or there is no preview. Check the newest preview comment and add `approved` again.");
+      writeFileSync(file, insertEntry(readFileSync(file, "utf8"), entry));
+      if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `id=${entry.id}\n`);
+      console.log(`Added ${entryLine(entry)}`);
+    } catch (err) {
+      writeFileSync("add-tool-error.txt", err.message + "\n");
+      console.error(err.message);
+      process.exit(1);
+    }
+  } else {
+    console.error("usage: node scripts/add-tool.js preview|add");
+    process.exit(2);
   }
 }

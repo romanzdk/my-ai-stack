@@ -1,5 +1,5 @@
 name: Add a tool
-description: Suggest an AI tool for the catalog. Once the maintainer approves it, it is added to the site automatically.
+description: Suggest an AI tool for the catalog. A bot comment shows the exact entry; once the maintainer approves it, it is added to the site automatically.
 title: "Add tool: "
 labels: [tool]
 body:
@@ -14,7 +14,7 @@ body:
     id: website
     attributes:
       label: Website
-      description: The official site. The logo is taken from it, and the tool's name links to it.
+      description: "The tool's own homepage, like example.com. Only the domain is used: the logo comes from it and the tool links to its homepage."
       placeholder: https://napkin.ai
     validations:
       required: true
