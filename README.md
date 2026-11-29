@@ -54,7 +54,7 @@ A link is untrusted input, so [`site/stack.js`](site/stack.js) checks every fiel
 
 - **No server, no database, no cookies.** The part after `#` is never sent to any server, so nobody but the people you share the link with can see your stack.
 - **Logos** are loaded from Google's favicon service (`www.google.com/s2/favicons`) by the tool's domain. Like any image request, Google sees your IP address, your browser and which tool domains are shown – not your notes, ratings or name.
-- **Visit counts** come from [GoatCounter](https://www.goatcounter.com) without cookies. It gets the page path, the referring site, the (fixed) page title, screen size and browser, and sees your IP address like any server – never the `#` part with your stack.
+- **Visit counts** come from [GoatCounter](https://www.goatcounter.com) without cookies. It gets the page path, the referring site, the (fixed) page title, screen size and browser, plus three click events with fixed names (`start-stack`, `copy-link`, `open-example`), and sees your IP address like any server – never the `#` part with your stack.
 - The page remembers your last own link in your browser (`localStorage`) so you can continue later. Nothing leaves the device.
 
 ## Develop
@@ -87,4 +87,4 @@ Missing a tool? [Open an issue](https://github.com/romanzdk/my-ai-stack/issues/n
 
 ## License
 
-[MIT](LICENSE) © Roman Žydyk. Tool names and logos belong to their owners. Category icons: [Lucide](https://lucide.dev) (ISC).
+[MIT](LICENSE) © Roman Žydyk. Tool names and logos belong to their owners and are not covered by the MIT licence; no affiliation. Category icons: [Lucide](https://lucide.dev) (ISC).

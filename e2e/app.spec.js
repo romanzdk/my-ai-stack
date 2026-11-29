@@ -439,3 +439,23 @@ test("edit page has the site header and a way back to the stack", async ({ page 
   await page.getByRole("link", { name: "My AI Stack" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your AI stack, one link.");
 });
+
+test("analytics events carry only fixed names, never the stack", async ({ page }) => {
+  await page.addInitScript(() => { window.sent = []; window.goatcounter = { count: (v) => window.sent.push(v) }; });
+  await page.goto("/#example");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Alex");
+  const sent = await page.evaluate(() => window.sent);
+  expect(sent.map((v) => v.path)).toEqual(["open-example"]);
+  expect(JSON.stringify(sent)).not.toContain("Alex");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start my stack" }).click();
+  expect(await page.evaluate(() => window.sent.map((v) => v.path))).toEqual(["start-stack"]);
+});
+
+test("footer has contact, trademark note and privacy details", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "romanzdk@gmail.com" })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toContainText("not affiliated");
+  await page.getByText("Privacy", { exact: true }).click();
+  await expect(page.getByRole("link", { name: "ÚOOÚ" })).toBeVisible();
+});

@@ -148,3 +148,5 @@ li:has(> .pop:popover-open) > .tile { border-color: var(--accent); box-shadow: 0
   .tile { height: auto; }
   .pop { width: auto; margin-top: 6px; box-shadow: none; }
 }
+footer details { max-width: 640px; margin: .8em auto 0; text-align: left; }
+footer summary { cursor: pointer; text-align: center; }
