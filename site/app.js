@@ -334,6 +334,7 @@ function landing() {
   return h("div", { className: "landing" },
     heading("Your AI stack, one link."),
     h("p", { className: "lead" }, "Click together the AI tools you use, rate them, add a note. You get a link to share. No sign-up: the link itself holds your stack."),
+    h("p", {}, "For anyone who uses AI tools and wants to share them: to inspire others, get feedback on their setup and keep getting better."),
     h("div", { className: "actions" },
       h("button", { className: "primary", onclick: () => { track("start-stack"); stack = clean({}); editing = true; render("name"); } }, "Start my stack"),
       own && h("a", { className: "button", href: own }, "Continue my last stack")),

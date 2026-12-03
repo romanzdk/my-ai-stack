@@ -30,6 +30,7 @@ test("landing explains the idea and starts a stack", async ({ page }) => {
   for (const step of ["Pick your tools", "Rate and note", "Share one link"])
     await expect(page.getByRole("heading", { name: step })).toBeVisible();
   await expect(page.locator("ol.steps")).toHaveAttribute("role", "list");
+  await expect(page.getByText("For anyone who uses AI tools and wants to share them: to inspire others, get feedback on their setup and keep getting better.")).toBeVisible();
   await noSeriousA11yIssues(page);
   await expect(page.locator('a[href="#example"]')).toHaveCount(1);
   await page.getByRole("link", { name: "Alex · Example stack – backend developer · See the full stack" }).click();
