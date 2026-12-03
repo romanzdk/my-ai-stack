@@ -434,6 +434,7 @@ async function load(ev) {
       return;
     }
     stack = clean(raw); editing = false;
+    if (ownLink() !== location.pathname + location.hash) track("open-shared");
   } else stack = null;
   if (id === loads) render(focus);
 }
