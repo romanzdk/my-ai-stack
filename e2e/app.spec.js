@@ -481,6 +481,22 @@ test("analytics events carry only fixed names, never the stack", async ({ page }
   expect(await page.evaluate(() => window.sent.map((v) => v.path))).toEqual(["start-stack"]);
 });
 
+test("opening someone else's stack link is counted, your own link is not", async ({ context, page }) => {
+  await context.addInitScript(() => { window.sent = []; window.goatcounter = { count: (v) => window.sent.push(v) }; });
+  await page.goto("/#example");
+  await expect(page).toHaveURL(/#s=/);
+  const link = page.url();
+  const visitor = await context.newPage();
+  await visitor.goto(link);
+  await expect(visitor.getByRole("heading", { level: 1 })).toContainText("Alex");
+  expect(await visitor.evaluate(() => window.sent.map((v) => v.path))).toEqual(["open-shared"]);
+  await visitor.evaluate((own) => localStorage.setItem("my-ai-stack:own", own), new URL(link).pathname + new URL(link).hash);
+  const owner = await context.newPage();
+  await owner.goto(link);
+  await expect(owner.getByRole("heading", { level: 1 })).toContainText("Alex");
+  expect(await owner.evaluate(() => window.sent)).toEqual([]);
+});
+
 test("footer has contact, trademark note and privacy details", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "romanzdk@gmail.com" })).toBeVisible();
