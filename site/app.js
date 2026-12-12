@@ -337,7 +337,8 @@ function landing() {
     h("p", {}, "For anyone who uses AI tools and wants to share them: to inspire others, get feedback on their setup and keep getting better."),
     h("div", { className: "actions" },
       h("button", { className: "primary", onclick: () => { track("start-stack"); stack = clean({}); editing = true; render("name"); } }, "Start my stack"),
-      own && h("a", { className: "button", href: own }, "Continue my last stack")),
+      own && h("a", { className: "button", href: own }, "Continue my last stack"),
+      h("a", { className: "button", href: "https://github.com/romanzdk/my-ai-stack" }, "Star on GitHub")),
     preview(),
     // Safari drops list semantics when list-style is none.
     h("ol", { className: "steps", role: "list" },
