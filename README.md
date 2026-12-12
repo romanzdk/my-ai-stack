@@ -24,10 +24,12 @@ The whole stack is stored in the part of the URL after `#`:
 
 ```
 https://romanzdk.github.io/my-ai-stack/#s=<stack>
-<stack> = base64url( deflate-raw( JSON ) )
+<stack> = base64url( deflate-raw( packed stack or JSON ) )
 ```
 
-The JSON uses short keys to keep links short (a stack of 17 tools with one-line notes is about 1.3 kB):
+Catalog tools can use three bytes each for their catalog number, rating, usage and start month. Notes, stopped months, custom tools and dates outside the packed range are stored as JSON alongside those bytes. The encoder uses the shorter of the packed and JSON versions. Existing links still open. Keep the catalog numbers in [`site/codec.js`](site/codec.js) stable by appending new IDs without moving or reusing slots.
+
+The decoded stack uses these keys:
 
 ```json
 { "n": "Alex", "b": "Backend developer", "s": "2026-11-28",
